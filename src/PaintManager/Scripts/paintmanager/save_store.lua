@@ -1,5 +1,6 @@
 -- Account-local aggregate with an ordinary-save HUD mirror. Local commit and
 -- native staging are ordered, recoverable operations, never one transaction.
+local supported_build = require("paintmanager.game_build").supported
 local processing = require("paintmanager.processing")
 local document = require("paintmanager.state_document")
 local bridge = require("paintmanager.save_bridge")
@@ -69,7 +70,7 @@ function M.new(config, token, build, expected_snapshot, options)
         return job
     end
     function store.verify_snapshot(snapshot)
-        if build ~= config.reference_build or type(snapshot) ~= "table" then
+        if not supported_build(build, config.reference_build) or type(snapshot) ~= "table" then
             return false, "Validated library snapshot is unavailable"
         end
         if native_worker then return worker_store.verify_snapshot(token, snapshot) end
@@ -167,7 +168,7 @@ function Job:_finish()
 end
 function Job:_unit(budget)
     if self.phase == "state_read" then
-        assert(self.build == self.config.reference_build, "Storage is unavailable on this unverified game build")
+        assert(supported_build(self.build, self.config.reference_build), "Storage is unavailable on this unverified game build")
         assert(self.expected ~= false, "Reload the configuration library before saving it")
         local current = bridge.storage_context(self.token)
         assert(current.status == "ready", current.error or "Player progress restoration is not ready")

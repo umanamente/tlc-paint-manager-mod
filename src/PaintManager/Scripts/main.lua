@@ -128,6 +128,8 @@ local function installed_build()
 end
 
 local build = installed_build()
+local game_build = require("paintmanager.game_build")
+local verified_build = game_build.supported(build, config.reference_build)
 local paint_cache = paint_cache_module.new(config, build)
 local stock_cache = stock_cache_module.new(config, build)
 local connection = { connected = false }
@@ -337,7 +339,7 @@ end
 
 preferences = preferences_module.new({
     ready = function()
-        if build ~= config.reference_build or not storage_snapshot then return nil end
+        if not verified_build or not storage_snapshot then return nil end
         if not character_possessed() then return nil end
         local token = collection.context()
         if token ~= context_token then return nil end
@@ -496,7 +498,7 @@ local function enqueue(command)
     return true, t("main.queue.queued")
 end
 
-local native_editor = build == config.reference_build and require("paintmanager.native_editor").new(config, {
+local native_editor = verified_build and require("paintmanager.native_editor").new(config, {
     log = log, context = collection.context, make_button = ui_module.make_editor_button,
     observe_container = function(pc) if deposit_similar then deposit_similar:probe(pc) end end,
     make_popup = ui_module.make_editor_popup, target = require("paintmanager.presets").editor_target,
@@ -1201,7 +1203,7 @@ local function request_presets(command, target_id, value)
         return false, t("main.learn.busy")
     end
     if not window or not window:is_open() or window_closing() then return false, t("main.learn.window_closed") end
-    if command == "preset_apply" and build ~= config.reference_build then return false, t("main.learn.build_unverified") end
+    if command == "preset_apply" and not verified_build then return false, t("main.learn.build_unverified") end
     local token, err = check_context()
     if not token then
         if err then log("Preset context unavailable: " .. tostring(err)) end
@@ -1256,7 +1258,7 @@ end
 
 local function request_learning(item_id)
     if not connection_check() then return false, t("main.connection.lost") end
-    if build ~= config.reference_build then return false, t("main.learn.build_unverified") end
+    if not verified_build then return false, t("main.learn.build_unverified") end
     if busy or running_job or active_command or #pending > 0 or bulk_request
         or #receipt_jobs >= config.max_pending then
         return false, t("main.learn.busy")
@@ -1320,7 +1322,7 @@ end
 
 local function request_bulk_learning()
     if not connection_check() then return false, t("main.connection.lost") end
-    if build ~= config.reference_build then return false, t("main.learn.build_unverified") end
+    if not verified_build then return false, t("main.learn.build_unverified") end
     if busy or running_job or active_command or #pending > 0 or bulk_request
         or #receipt_jobs >= config.max_pending then
         return false, t("main.learn.busy")
@@ -1347,7 +1349,7 @@ end
 local function request_transfer(command, item_id)
     local started_ms = work_budget.clock_ms()
     if not transfers.is_command(command) then return false, t("main.queue.unknown") end
-    if build ~= config.reference_build then return false, t("main.transfer.build_unverified") end
+    if not verified_build then return false, t("main.transfer.build_unverified") end
     if not window or not window:is_open() or window_closing() then return false, t("main.learn.window_closed") end
     if busy or running_job or paused_open or active_command or #pending > 0 or #receipt_jobs >= config.max_pending then
         return false, t("main.learn.busy")
@@ -1383,7 +1385,7 @@ end
 local function request_import()
     if busy or running_job or active_command or #pending > 0 or preferences:is_busy() then return false, t("main.storage.busy") end
     if not window or not window:is_open() then return false, t("main.learn.window_closed") end
-    if build ~= config.reference_build then return false, t("main.storage.build") end
+    if not verified_build then return false, t("main.storage.build") end
     if not storage_snapshot then return false, t("main.storage.not_ready") end
     return enqueue("preset_import")
 end
@@ -1481,7 +1483,7 @@ function developer.change_settings(changes)
     if developer.caretakerkit and build ~= config.reference_build then
         local ok, reason = developer.caretakerkit.apply(changes)
         if not ok then return false, t(reason == "settings_invalid_value" and "main.settings.invalid" or "main.settings.not_ready") end
-        return true, t(build == "27024100" and "main.settings.kit_saved" or "main.settings.session_applied")
+        return true, t(build == game_build.update7 and "main.settings.kit_saved" or "main.settings.session_applied")
     end
     if not connection_check() then return false, t("main.connection.lost") end
     local accepted, code = preferences:change_settings(changes)
@@ -1909,7 +1911,7 @@ local function pump_body(draining)
         elseif window.set_transfer_state
             and (not opened or not window.active_tab or window.active_tab == "learned"
                 or window.active_tab == "ready" or window.active_tab == "missing") then
-            if build == config.reference_build then
+            if verified_build then
                 transfers:refresh(window, context_token, model, developer.scheduler_ms, preparation_budget)
             elseif not window.transfer_state then
                 window:set_transfer_state({ contextToken = context_token, unavailable = t("main.transfer.build_unverified") })
@@ -1991,7 +1993,7 @@ local function pump_body(draining)
     end
     if not active_command then
         if #pending == 0 then
-            if sync_event and build == config.reference_build and not preferences.active
+            if sync_event and verified_build and not preferences.active
                 and (not preferences:is_busy() or not storage_snapshot or native_editor and native_editor.popup)
                 and character_possessed() then
                 local event = sync_event; sync_event = nil
@@ -2058,13 +2060,13 @@ local function pump_body(draining)
                 local connected = connection_check()
                 if not connected then
                     message = t("main.connection.lost")
-                elseif build == config.reference_build and not storage_snapshot and character_possessed() then
+                elseif verified_build and not storage_snapshot and character_possessed() then
                     storage_snapshot = nil
                     preset_view = nil
                     if type(ui.set_presets) == "function" then ui:set_presets(nil) end
                     start_collection("toggle", true)
                 else
-                    if build ~= config.reference_build then persistence(storage_message("main.storage.build", nil, true)) end
+                    if not verified_build then persistence(storage_message("main.storage.build", nil, true)) end
                     start_collection(command)
                 end
             end
@@ -2281,8 +2283,8 @@ if ModRef and type(ModRef.GetSharedVariable) == "function" then
             return queued, reason
         end,
         text=t, language=function() return i18n.language end, writing=function() return preferences:is_busy() end,
-        sessionOnly=build ~= "27024100" and build ~= config.reference_build,
-        accountStore=build == "27024100" and function()
+        sessionOnly=not verified_build,
+        accountStore=build == game_build.update7 and function()
             local base = save_bridge.capture_restored_context()
             if base.status ~= "ready" then return end
             local account = save_bridge.capture_restored_account(base.baseScopeId)
@@ -2320,7 +2322,7 @@ if Key.ESCAPE ~= nil then
     else log("Could not bind Escape: " .. tostring(failure)) end
 else log("Shortcut unavailable: Escape") end
 save_lifecycle.install(config, build, function(key, detail) log(key .. ": " .. tostring(detail)) end)
-if build == config.reference_build then
+if verified_build then
     deposit_similar = require("paintmanager.deposit_similar").install(config, {
         game_build = function() return build end,
         make_button = function(tree, serial, key, stock_button)
@@ -2345,6 +2347,6 @@ end
 local background_state = background.describe()
 log("Report backend=" .. background_state.backend .. (background_state.reason and ": " .. background_state.reason or ""))
 log("Ready; build=" .. build .. ". Opening the window requests one ship paint and stock interval. Ship radius defaults to 35 m and Settings allows up to 50 m. The same ship point/radius gates the window and boxes. Explicit recipe learning keeps resources; no automatic grants. Shortcut checks are UE4SS-only.")
-if build ~= config.reference_build then
+if not verified_build then
     log("Build differs from research reference; compatibility requires verification.")
 end

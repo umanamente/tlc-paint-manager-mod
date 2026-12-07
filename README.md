@@ -27,7 +27,7 @@ PaintManager is a Lua mod for **The Last Caretaker**. See which paints you own, 
 
 ## Compatibility
 
-The reference environment is the Windows Steam build **25982825** of The Last Caretaker and UE4SS revision **527a483b**. Certain gameplay actions require that build. Python is needed only for development. [Installation and compatibility](docs/gamers/installation.md)
+PaintManager supports **Update 7** (Windows Steam build **27024100**) and the original reference build **25982825** with UE4SS revision **527a483b**. Python is needed only for development. [Installation and compatibility](docs/gamers/installation.md)
 
 ## Documentation
 

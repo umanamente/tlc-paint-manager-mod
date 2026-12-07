@@ -4,7 +4,7 @@ For the shared mod menu, rebindable controls and F1 wheel, install the optional 
 
 ## Requirements
 
-PaintManager targets the Windows Steam version of **The Last Caretaker**. Its reference game build is **25982825**. Learning, inventory transfers and applying presets require that build. The project uses UE4SS **3.0.1 Beta #0**, revision `527a483b`, with the loader's Lua runtime enabled. Install a compatible loader separately. [UE4SS project](https://github.com/UE4SS-RE/RE-UE4SS) · [Loader installation guide](https://docs.ue4ss.com/installation-guide.html)
+PaintManager targets the Windows Steam version of **The Last Caretaker**. Recipe learning, inventory transfers and paint presets support **Update 7** (build **27024100**) and build **25982825**. Existing ship and character presets can be applied on Update 7. The project uses UE4SS **3.0.1 Beta #0**, revision `527a483b`, with the loader's Lua runtime enabled. Install a compatible loader separately. [UE4SS project](https://github.com/UE4SS-RE/RE-UE4SS) · [Loader installation guide](https://docs.ue4ss.com/installation-guide.html)
 
 ## Install the release ZIP
 

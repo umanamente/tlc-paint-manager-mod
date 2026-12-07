@@ -1,5 +1,6 @@
 -- Explicit click-to-learn job. Physical cans are proof only and remain in place.
 -- Only plain request/capture/receipt data survive a scheduler callback.
+local supported_build = require("paintmanager.game_build").supported
 local collection = require("paintmanager.collection")
 local paint_view = require("paintmanager.paint_view")
 local ship_scope = require("paintmanager.ship_scope")
@@ -149,7 +150,7 @@ function Job:cancel(reason)
 end
 
 function Job:_guard()
-    assert(type(self.config.reference_build) == "string" and self.request.gameBuild == self.config.reference_build,
+    assert(type(self.config.reference_build) == "string" and supported_build(self.request.gameBuild, self.config.reference_build),
         "Learning game build is unverified")
     assert(self.runtimeConfig.ship_radius_cm == self.request.radiusCm, "Learning radius changed")
     local token, err = collection.context()
@@ -424,7 +425,7 @@ function M.run_cached(config, request, capture, emit, options)
     end)
     if not ok then
         self:_finish(self.receipt.attempted and "unverified" or "rejected", tostring(err))
-        if not self.receipt.attempted and self.request.gameBuild == self.config.reference_build then
+        if not self.receipt.attempted and supported_build(self.request.gameBuild, self.config.reference_build) then
             self.receipt.reasonCode = "refresh_required"
         end
     end

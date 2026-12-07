@@ -1,5 +1,6 @@
 -- Current paint capture and explicit selected-layout application. Persistent presets
 -- contain logical compatibility/asset IDs only; runtime refs stay in interval views.
+local supported_build = require("paintmanager.game_build").supported
 local safe = require("paintmanager.safe")
 local json = require("paintmanager.json")
 local collection = require("paintmanager.collection")
@@ -496,7 +497,7 @@ function Apply:_prepare_move(context, component, target, slots, bag, bag_data, d
 end
 function Apply:_unit(budget)
     local request = self.request
-    assert(request.gameBuild == self.config.reference_build, "Preset application requires the reference game build")
+    assert(supported_build(request.gameBuild, self.config.reference_build), "Preset application requires a verified game build")
     assert(not uncertain[request.contextToken], "A previous paint transfer is uncertain; restart/reload before retrying")
     if self.phase == "preset_worker" then
         local progress = self.analysisJob:step_one(budget)

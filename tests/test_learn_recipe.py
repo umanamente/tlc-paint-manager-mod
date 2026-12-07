@@ -113,6 +113,16 @@ class LearnRecipeTests(unittest.TestCase):
         self.assertEqual(self.receipt()['callReturn'], -1)
         self.assertEqual(self.value('nativeCalls'), 1)
 
+    def test_update_7_learns_with_four_cans_and_preserves_the_stack(self):
+        self.run_lua('''request = request_for_paint()
+            request.gameBuild = "27024100"
+            job = learning.begin(config, request)
+            learning_drain()
+        ''')
+        self.assertEqual(self.receipt()["outcome"], "learned")
+        self.assertEqual(self.value("stockRecords[1].Data.ItemCount"), 4)
+        self.assertEqual(self.value("nativeCalls"), 1)
+
     def test_threshold_three_is_rejected_and_split_four_is_accepted(self):
         self.run_lua('stockRecords[1].Data.ItemCount=3;new_job();result=learning_drain()')
         self.assertEqual(self.receipt()['outcome'], 'rejected')

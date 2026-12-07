@@ -339,6 +339,20 @@ class PaintTransferTests(unittest.TestCase):
         assert(finish(job).outcome=="uncertain" and job.moved>0 and job:get_stock_changes()==nil)
         ''')
 
+    def test_update_7_returns_each_can_to_its_original_box(self):
+        self.lua.execute('''
+        local first = stock("First", id1, 100, {[0]=can(A, 10)})
+        local second = stock("Second", id2, 200, {[0]=can(A, 20)})
+        local gather = new_job("take", A, 2)
+        gather.request.gameBuild = "27024100"
+        assert(finish(gather).moved == 2)
+        local give_back = new_job("return")
+        give_back.request.gameBuild = "27024100"
+        assert(finish(give_back).moved == 2)
+        assert(not next(bag.slots) and not next(ledger.records))
+        assert(first.slots[0].Data.Timestamp == 10 and second.slots[0].Data.Timestamp == 20)
+        ''')
+
     def test_take_every_can_including_duplicates_and_return_without_ship_signal(self):
         self.lua.execute('''
         c1,o1=stock("First",id1,3500,{[1]=can(A,91),[2]=can(B,50,3)})

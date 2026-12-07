@@ -1,5 +1,6 @@
 -- Explicit bulk learning: one fresh capture, then separately budgeted recipes.
 -- Cans are never consumed. Only plain descriptors/results survive each step.
+local supported_build = require("paintmanager.game_build").supported
 local collection = require("paintmanager.collection")
 local learning = require("paintmanager.learn_recipe")
 local paint_view = require("paintmanager.paint_view")
@@ -135,7 +136,7 @@ end
 
 function Job:_guard()
     assert(self.runtimeConfig.ship_radius_cm == self.request.radiusCm, "Bulk learning radius changed")
-    assert(self.request.gameBuild == self.config.reference_build, "Bulk learning game build is unverified")
+    assert(supported_build(self.request.gameBuild, self.config.reference_build), "Bulk learning game build is unverified")
     local token, err = collection.context()
     assert(token and token == self.request.contextToken, err or "Bulk learning player/world context changed")
 end

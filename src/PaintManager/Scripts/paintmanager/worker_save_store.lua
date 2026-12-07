@@ -1,5 +1,6 @@
 -- Game-thread coordinator for bounded Lua storage execution. Keep the writer
 -- lease through the native HUD acknowledgement, including unchanged bytes.
+local supported_build = require("paintmanager.game_build").supported
 local background = require("paintmanager.background")
 local bridge = require("paintmanager.save_bridge")
 local document = require("paintmanager.state_document")
@@ -163,7 +164,7 @@ function Job:_worker_step(budget)
 end
 function Job:_unit(budget)
     if self.phase == "state_read" then
-        assert(self.build == self.config.reference_build, "Storage is unavailable on this unverified game build")
+        assert(supported_build(self.build, self.config.reference_build), "Storage is unavailable on this unverified game build")
         assert(self.expected ~= false, "Reload the configuration library before saving it")
         if self.reuse_preview then
             assert(self.verify_only and not self.change, "A primary proof cannot perform a storage edit")

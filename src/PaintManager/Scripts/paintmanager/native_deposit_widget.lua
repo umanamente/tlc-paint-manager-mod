@@ -1,5 +1,6 @@
 -- Own one extra control in the open box. The original Deposit Similar action
 -- can also queue paint through its named native mouse/keyboard handler.
+local supported_build = require("paintmanager.game_build").supported
 local collection = require("paintmanager.collection")
 local clock = require("paintmanager.clock")
 local transfer = require("paintmanager.paint_transfer")
@@ -358,7 +359,7 @@ end
 function M.install(config, callbacks)
     local self = setmetatable({ config = config, callbacks = callbacks, stock = false, custom = false,
         depth = 0, next_probe = 0, serial = 0 }, M)
-    if callbacks.game_build() ~= config.reference_build then self.closed = true end
+    if not supported_build(callbacks.game_build(), config.reference_build) then self.closed = true end
     return self
 end
 

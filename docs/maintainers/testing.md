@@ -2,6 +2,21 @@
 
 Run the [checkout checks](development.md#verify-a-checkout) for code and packaging changes. Python tests execute Lua against game-shaped fixtures, check persisted data and validate the release ZIP. Unreal widget lifetime, native transfer semantics and save restoration also need observations in a real game session.
 
+## Update 7 qualification
+
+PaintManager 0.4.0-dev.2 was exercised on Steam build 27024100 with UE4SS 527a483b and Caretaker Kit 0.12.1. An isolated game installation loaded a copy of an existing manual save and its account library. The native signatures of all 248 engine and game methods in the reference inventory matched the running build.
+
+| Operation | Observed in game |
+| --- | --- |
+| Learn | Bubble Octo became known with eight cans. All 618 occupied slots in the backpack and 82 nearby boxes kept their item identities and quantities. |
+| Four-can threshold | Existing Ink Strip cans were moved to a box outside the ship radius. Three eligible cans produced zero grant attempts. Bringing a fourth can into the backpack unlocked the recipe. The only change to the native vault was one recipe entry. All 968 occupied physical slots, including their serialized data, and 132 resource readings on 109 ship modules were identical across the grant. |
+| Learn all | All 20 remaining eligible recipes were learned. The backpack and 126 loaded boxes matched their pre-action contents. |
+| Gather and return | Gathering four Bubble Octo cans changed the backpack from one to five and the original box from seven to three. Returning one can and then the remaining three restored all item totals per inventory. |
+| Apply existing presets | Fin 1 changed the deck. Save test 13 changed all five character zones. All nine equipped zones matched the saved layouts. Total stock across inventory and equipment was conserved. |
+| Restart | After an ordinary game save and a full process restart with the packaged ZIP, an independent observer read the recipe vault, the nine equipped zones and all nearby inventories. They matched the saved result. Hashes of all 13 original save and account files matched their initial values. |
+
+The action checks called the same game-thread handlers as the window. The threshold and bulk checks also exercised the gameplay modules directly. The cold-restart observer ran separately from the byte-verified release package.
+
 ## Manual release smoke test
 
 Use a backed-up test save and the candidate release ZIP. Record the mod version, game build, UE4SS revision, language and which steps actually ran.

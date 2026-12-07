@@ -277,4 +277,11 @@ return {
     ["main.settings.invalid_paint"] = "暂时无法将此涂料添加到收藏。",
     ["main.settings.failed"] = "无法确认设置：{error}",
     ["main.settings.developer_hidden"] = "开发者工具已隐藏。",
+    ["main.settings.session_applied"] = "已应用于本次游戏。",
+    ["ui.caretakerkit.settings"] = "PaintManager 设置",
+    ["main.settings.kit_saved"] = "设置已保存。",
+    ["ui.caretakerkit.start_page"] = "打开时显示的标签页",
+    ["ui.caretakerkit.snapshot"] = "记录涂料数据快照",
+    ["ui.caretakerkit.discovery"] = "查找涂料对象",
+    ["ui.caretakerkit.jmap"] = "导出 JMAP",
 }

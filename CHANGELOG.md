@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0-dev.1 (local candidate)
+
+Added Caretaker Kit actions, keybindings and a shared settings form. On Update 7, PaintManager imports existing account preferences into a separate settings file and restores them after restarting the game.
+
 ## 0.3.0
 
 ### Features

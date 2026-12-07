@@ -277,4 +277,11 @@ return {
     ["main.settings.invalid_paint"] = "Tej farby nie można jeszcze dodać do ulubionych.",
     ["main.settings.failed"] = "Nie udało się potwierdzić ustawień: {error}",
     ["main.settings.developer_hidden"] = "Ukryto narzędzia deweloperskie.",
+    ["main.settings.session_applied"] = "Zastosowano na czas tej sesji.",
+    ["ui.caretakerkit.settings"] = "Ustawienia PaintManager",
+    ["main.settings.kit_saved"] = "Zapisano ustawienia.",
+    ["ui.caretakerkit.start_page"] = "Karta początkowa",
+    ["ui.caretakerkit.snapshot"] = "Zapisz stan danych o farbach",
+    ["ui.caretakerkit.discovery"] = "Wyszukaj obiekty farb",
+    ["ui.caretakerkit.jmap"] = "Eksportuj JMAP",
 }

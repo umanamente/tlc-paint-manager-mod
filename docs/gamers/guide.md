@@ -4,6 +4,8 @@
 
 Open the window with **Ctrl+Alt+F10** while on foot, or choose **Open PaintManager** in the cockpit paint editor. Press **Escape** to close it. PaintManager reads the backpack and loaded Small, Medium and Large player storage boxes within range of the selected ship. The default radius is **35 m** and can be raised to **50 m** in **Settings**.
 
+Open PaintManager through **F1**, **Mod Settings**, or its window shortcut. The Kit form and the mod window share the same preferences. Enter a language tag shown in the form, or use the language picker in PaintManager. For the backpack target enter a whole number or `all`. Update 7 saves preferences in the current account's `PaintManager.settings.ini` beside its library. On first use, it reads the settings from the existing local library or its backup. This also works when the Kit host is absent. The original supported build continues to use its account library and save mirror. Other builds keep settings for the session. Native paint operations retain their game-build checks. Developer shortcuts appear in Keybindings and require developer tools to be enabled.
+
 Use **Learned** for recipes your character already knows, **Can Learn** for recipes ready to learn and **Need Cans** to see which unlearned colors need more stock. Search by the name shown in the game. A learned recipe can have zero cans.
 
 Learning requires four matching physical cans across eligible storage and the backpack. Wait for the stock count to finish, select the color and click **Learn**. The mod checks your current stock and preserves the cans. **Learn all** processes all eligible colors, including results hidden by the current search. Opening the window alone only reads the collection.

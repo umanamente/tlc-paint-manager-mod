@@ -304,6 +304,37 @@ function developer.sync_language(read_game)
     return i18n.select(preference, languages.game_tag)
 end
 
+function developer.publish_preferences(settings, favorites)
+    local previously_enabled, previous_language = ui_settings.showDeveloperTools == true, ui_settings.uiLanguage
+    ui_settings = settings or { showDeveloperTools = false }
+    if developer.kitSettings then ui_settings = developer.kitSettings end
+    developer.sync_language(previous_language ~= ui_settings.uiLanguage)
+    ui_favorites = favorites or {}
+    if deposit_similar then
+        deposit_similar:set_settings(preferences.loaded and ui_settings or nil)
+    end
+    local ship_radius = ui_settings.shipRadiusCm
+    local previous_ship_radius = config.ship_radius_cm
+    config.ship_radius_cm = type(ship_radius) == "number" and ship_radius % 1 == 0
+        and ship_radius >= 3500 and ship_radius <= 5000 and ship_radius or 3500
+    if previous_ship_radius ~= config.ship_radius_cm then
+        if running_job and running_job.openScope and running_job.phase ~= "state_load" then cancel_job(t("main.cancel.radius_changed"), true) end
+        clear_paints()
+    end
+    if window and type(window.set_preferences) == "function" then window:set_preferences(ui_settings, ui_favorites) end
+    if previously_enabled and not ui_settings.showDeveloperTools then
+        developer.queued_action = nil
+        processing.request(processing.defaults(), "processing_restoring_defaults")
+        local retained = {}
+        for _, command in ipairs(pending) do if not developer_commands[command] then retained[#retained + 1] = command end end
+        pending = retained
+        if developer_commands[active_command] then active_command = nil end
+        if running_job and developer_commands[running_job.command] and cancel_job then
+            cancel_job(t("main.settings.developer_hidden"), true)
+        end
+    end
+end
+
 preferences = preferences_module.new({
     ready = function()
         if build ~= config.reference_build or not storage_snapshot then return nil end
@@ -313,35 +344,7 @@ preferences = preferences_module.new({
         return token, storage_snapshot
     end,
     store = current_store,
-    publish = function(settings, favorites)
-        local previously_enabled, previous_language = ui_settings.showDeveloperTools == true, ui_settings.uiLanguage
-        ui_settings = settings or { showDeveloperTools = false }
-        developer.sync_language(previous_language ~= ui_settings.uiLanguage)
-        ui_favorites = favorites or {}
-        if deposit_similar then
-            deposit_similar:set_settings(preferences.loaded and ui_settings or nil)
-        end
-        local ship_radius = ui_settings.shipRadiusCm
-        local previous_ship_radius = config.ship_radius_cm
-        config.ship_radius_cm = type(ship_radius) == "number" and ship_radius % 1 == 0
-            and ship_radius >= 3500 and ship_radius <= 5000 and ship_radius or 3500
-        if previous_ship_radius ~= config.ship_radius_cm then
-            if running_job and running_job.openScope and running_job.phase ~= "state_load" then cancel_job(t("main.cancel.radius_changed"), true) end
-            clear_paints()
-        end
-        if window and type(window.set_preferences) == "function" then window:set_preferences(ui_settings, ui_favorites) end
-        if previously_enabled and not ui_settings.showDeveloperTools then
-            developer.queued_action = nil
-            processing.request(processing.defaults(), "processing_restoring_defaults")
-            local retained = {}
-            for _, command in ipairs(pending) do if not developer_commands[command] then retained[#retained + 1] = command end end
-            pending = retained
-            if developer_commands[active_command] then active_command = nil end
-            if running_job and developer_commands[running_job.command] and cancel_job then
-                cancel_job(t("main.settings.developer_hidden"), true)
-            end
-        end
-    end,
+    publish = developer.publish_preferences,
     settled = function(progress, data, previous)
         -- Tab, favorite and display edits share the document with presets.
         -- Follow only a verified preferences-only write from this exact preview.
@@ -1474,6 +1477,24 @@ function developer.settle(budget)
     end
 end
 
+function developer.change_settings(changes)
+    if developer.caretakerkit and build ~= config.reference_build then
+        local ok, reason = developer.caretakerkit.apply(changes)
+        if not ok then return false, t(reason == "settings_invalid_value" and "main.settings.invalid" or "main.settings.not_ready") end
+        return true, t(build == "27024100" and "main.settings.kit_saved" or "main.settings.session_applied")
+    end
+    if not connection_check() then return false, t("main.connection.lost") end
+    local accepted, code = preferences:change_settings(changes)
+    if code == "preferences_not_ready" and build == config.reference_build
+        and (not storage_snapshot or not preferences.loaded) then
+        return false, t("main.settings.not_ready"), "preferences_loading"
+    end
+    local key = code == "preferences_queue_full" and "main.settings.queue_full"
+        or code == "preferences_invalid_setting" and "main.settings.invalid"
+        or "main.settings.not_ready"
+    return accepted, t(accepted and "main.settings.queued" or key)
+end
+
 local function get_window()
     if not window then
         window = ui_module.new(config, {
@@ -1487,18 +1508,7 @@ local function get_window()
             preset_apply = function(id, preset_id) return request_presets("preset_apply", id, preset_id) end,
             preset_delete = function(preset_id) return request_presets("preset_delete", preset_id) end,
             preset_import = request_import,
-            change_settings = function(changes)
-                if not connection_check() then return false, t("main.connection.lost") end
-                local accepted, code = preferences:change_settings(changes)
-                if code == "preferences_not_ready" and build == config.reference_build
-                    and (not storage_snapshot or not preferences.loaded) then
-                    return false, t("main.settings.not_ready"), "preferences_loading"
-                end
-                local key = code == "preferences_queue_full" and "main.settings.queue_full"
-                    or code == "preferences_invalid_setting" and "main.settings.invalid"
-                    or "main.settings.not_ready"
-                return accepted, t(accepted and "main.settings.queued" or key)
-            end,
+            change_settings = developer.change_settings,
             favorite = function(asset_type, asset_name, enabled)
                 if not connection_check() then return false, t("main.connection.lost") end
                 local accepted, code = preferences:favorite(asset_type, asset_name, enabled)
@@ -1649,6 +1659,11 @@ local function pump_body(draining)
     -- Native clock/frame queries are lazy and restricted to an explicit batch.
     local budget = pump_budget()
     if not draining then
+    if developer.caretakerkit and (developer.caretakerkit.importing()
+        or developer.scheduler_ms >= (developer.nextKitRefresh or 0)) then
+        developer.caretakerkit.refresh(budget_share(budget, 16))
+        developer.nextKitRefresh = developer.scheduler_ms + 1000
+    end
     local language_visible = ui_visible()
     if pending[1] == "toggle" or language_visible and (not developer.language_visible
         or developer.scheduler_ms >= (developer.next_language_check or 0)) then
@@ -2013,6 +2028,8 @@ local function pump_body(draining)
         end
         local path, message
         if command == "toggle" then
+            local open_settings = developer.ckOpenSettings
+            developer.ckOpenSettings = nil
             local ui = get_window()
             if ui:is_open() then
                 pending, bulk_request, preset_request = {}, nil, nil
@@ -2035,6 +2052,7 @@ local function pump_body(draining)
             developer.last_open_ms = opened and developer.open_clock_ms() or nil
             if ui_err then error(ui_err) end
             if opened then
+                if open_settings then ui:_select_tab("settings", true) end
                 transfers:invalidate()
                 background.yield_paint_slots()
                 local connected = connection_check()
@@ -2216,6 +2234,7 @@ end
 
 if ModRef ~= nil then
     ModRef.OnUnload = function()
+        if developer.caretakerkit then developer.caretakerkit:disconnect() end
         scheduler.stopped = true
         if deposit_similar then pcall(function() deposit_similar:close() end) end
         cancel_loop(scheduler.active)
@@ -2234,10 +2253,63 @@ if ModRef ~= nil then
     end
 end
 
-bind(config.snapshot_key, "snapshot")
-bind(config.ui_key, "toggle")
-bind(config.discovery_key, "discovery")
-bind(config.jmap_key, "jmap")
+local function available_shortcut(letter)
+    if not Key[letter] then return nil end
+    if type(IsKeyBindRegistered) == "function" then
+        local ok, used = pcall(IsKeyBindRegistered, Key[letter], {ModifierKey.CONTROL, ModifierKey.ALT})
+        if not ok or used then return nil end
+    end
+    return "Ctrl+Alt+" .. letter
+end
+if ModRef and type(ModRef.GetSharedVariable) == "function" then
+    local diagnostics = {}
+    for _, item in ipairs({{"snapshot", config.snapshot_key, "ui.caretakerkit.snapshot"},
+        {"discovery", config.discovery_key, "ui.caretakerkit.discovery"}, {"jmap", config.jmap_key, "ui.caretakerkit.jmap"}}) do
+        local command = item[1]
+        diagnostics[#diagnostics + 1] = {id=command, labelKey=item[3],
+            shortcut=available_shortcut(item[2]), run=function() return enqueue(command) end}
+    end
+    local ok, mod = pcall(function() return require("paintmanager.caretakerkit").connect({
+        version=config.version, shortcut=available_shortcut(config.ui_key), diagnostics=diagnostics,
+        developerEnabled=function() return ui_settings.showDeveloperTools == true end,
+        ownsInput=function() return window and window:is_open() and not window_closing() end,
+        toggle=function() return enqueue("toggle") end,
+        openSettings=function()
+            if window and window:is_open() then return window:_select_tab("settings", true) end
+            local queued, reason = enqueue("toggle")
+            if queued then developer.ckOpenSettings = true end
+            return queued, reason
+        end,
+        text=t, language=function() return i18n.language end, writing=function() return preferences:is_busy() end,
+        sessionOnly=build ~= "27024100" and build ~= config.reference_build,
+        accountStore=build == "27024100" and function()
+            local base = save_bridge.capture_restored_context()
+            if base.status ~= "ready" then return end
+            local account = save_bridge.capture_restored_account(base.baseScopeId)
+            if account.status == "ready" then return account.libraryPath end
+        end or nil,
+        read=function()
+            if not preferences.loaded or not storage_snapshot then return nil, "settings_loading" end
+            return preferences.settings, preferences.generation
+        end,
+        write=function(changes, complete)
+            if not connection_check() then return nil, t("main.connection.lost") end
+            return preferences:change_confirmed(changes, complete)
+        end,
+        publish=build ~= config.reference_build and function(values)
+            developer.kitSettings = values
+            developer.publish_preferences(values or preferences.default_settings, ui_favorites)
+        end or nil,
+        report=function(saved, reason) if not saved then log("Caretaker Kit preferences: " .. tostring(reason)) end end,
+    }) end)
+    if ok then developer.caretakerkit = mod else log(tostring(mod)) end
+end
+if not developer.caretakerkit then
+    bind(config.ui_key, "toggle")
+    bind(config.snapshot_key, "snapshot")
+    bind(config.discovery_key, "discovery")
+    bind(config.jmap_key, "jmap")
+end
 -- UE4SS dispatches all matching bindings, including HumanBuilder's. The
 -- callback only sets Lua state on the current opening; its tick owns cleanup.
 if Key.ESCAPE ~= nil then

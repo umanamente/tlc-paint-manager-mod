@@ -277,4 +277,11 @@ return {
     ["main.settings.invalid_paint"] = "Tätä maalia ei voi vielä lisätä suosikkeihin.",
     ["main.settings.failed"] = "Asetuksia ei voitu vahvistaa: {error}",
     ["main.settings.developer_hidden"] = "Kehittäjätyökalut on piilotettu.",
+    ["main.settings.session_applied"] = "Käytössä tämän istunnon ajan.",
+    ["ui.caretakerkit.settings"] = "PaintManagerin asetukset",
+    ["main.settings.kit_saved"] = "Asetukset tallennettu.",
+    ["ui.caretakerkit.start_page"] = "Aloitusvälilehti",
+    ["ui.caretakerkit.snapshot"] = "Tallenna maalitietojen tilannekuva",
+    ["ui.caretakerkit.discovery"] = "Etsi maaliobjektit",
+    ["ui.caretakerkit.jmap"] = "Vie JMAP",
 }

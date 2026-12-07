@@ -277,4 +277,11 @@ return {
     ["main.settings.invalid_paint"] = "Ainda não é possível adicionar esta tinta aos favoritos.",
     ["main.settings.failed"] = "Não foi possível confirmar as preferências: {error}",
     ["main.settings.developer_hidden"] = "As ferramentas de desenvolvimento foram ocultadas.",
+    ["main.settings.session_applied"] = "Aplicado nesta sessão.",
+    ["ui.caretakerkit.settings"] = "Configurações do PaintManager",
+    ["main.settings.kit_saved"] = "Configurações salvas.",
+    ["ui.caretakerkit.start_page"] = "Aba inicial",
+    ["ui.caretakerkit.snapshot"] = "Registrar dados das tintas",
+    ["ui.caretakerkit.discovery"] = "Buscar objetos de tinta",
+    ["ui.caretakerkit.jmap"] = "Exportar JMAP",
 }

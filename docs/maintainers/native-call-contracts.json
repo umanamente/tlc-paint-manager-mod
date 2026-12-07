@@ -13,15 +13,158 @@
     "GetFName",
     "GetFullName",
     "GetOuter",
+    "GetSharedVariable",
     "GetSuperStruct",
     "GetWorld",
     "HasAnyFlags",
     "IsA",
     "IsAnyClass",
     "IsValid",
+    "SetSharedVariable",
     "ToString"
   ],
   "reflectedMethods": {
+    "GetOwningPlayer": [
+      {
+        "path": "/Script/UMG.Widget:GetOwningPlayer",
+        "size": 8,
+        "properties": [
+          {
+            "name": "ReturnValue",
+            "offset": 0,
+            "size": 8,
+            "flags": "CPF_Parm | CPF_OutParm | CPF_ZeroConstructor | CPF_ReturnParm | CPF_NoDestructor | CPF_HasGetValueTypeHash | CPF_NativeAccessSpecifierPublic",
+            "type": "ObjectProperty",
+            "property_class": "/Script/Engine.PlayerController"
+          }
+        ]
+      }
+    ],
+    "GetVisibility": [
+      {
+        "path": "/Script/UMG.Widget:GetVisibility",
+        "size": 1,
+        "properties": [
+          {
+            "name": "ReturnValue",
+            "offset": 0,
+            "size": 1,
+            "flags": "CPF_Parm | CPF_OutParm | CPF_ZeroConstructor | CPF_ReturnParm | CPF_IsPlainOldData | CPF_NoDestructor | CPF_HasGetValueTypeHash | CPF_NativeAccessSpecifierPublic",
+            "type": "EnumProperty",
+            "enum": "/Script/UMG.ESlateVisibility"
+          }
+        ]
+      }
+    ],
+    "GetPlayerController": [
+      {
+        "path": "/Script/Engine.GameplayStatics:GetPlayerController",
+        "size": 24,
+        "properties": [
+          {
+            "name": "WorldContextObject",
+            "offset": 0,
+            "size": 8,
+            "flags": "CPF_ConstParm | CPF_Parm | CPF_ZeroConstructor | CPF_NoDestructor | CPF_HasGetValueTypeHash | CPF_NativeAccessSpecifierPublic",
+            "type": "ObjectProperty",
+            "property_class": "/Script/CoreUObject.Object"
+          },
+          {
+            "name": "PlayerIndex",
+            "offset": 8,
+            "size": 4,
+            "flags": "CPF_Parm | CPF_ZeroConstructor | CPF_IsPlainOldData | CPF_NoDestructor | CPF_HasGetValueTypeHash | CPF_NativeAccessSpecifierPublic",
+            "type": "IntProperty"
+          },
+          {
+            "name": "ReturnValue",
+            "offset": 16,
+            "size": 8,
+            "flags": "CPF_Parm | CPF_OutParm | CPF_ZeroConstructor | CPF_ReturnParm | CPF_NoDestructor | CPF_HasGetValueTypeHash | CPF_NativeAccessSpecifierPublic",
+            "type": "ObjectProperty",
+            "property_class": "/Script/Engine.PlayerController"
+          }
+        ]
+      }
+    ],
+    "LaunchURL": [
+      {
+        "path": "/Script/Engine.KismetSystemLibrary:LaunchURL",
+        "size": 16,
+        "properties": [
+          {
+            "name": "URL",
+            "offset": 0,
+            "size": 16,
+            "flags": "CPF_Parm | CPF_ZeroConstructor | CPF_HasGetValueTypeHash | CPF_NativeAccessSpecifierPublic",
+            "type": "StrProperty"
+          }
+        ]
+      }
+    ],
+    "SetRenderTransformAngle": [
+      {
+        "path": "/Script/UMG.Widget:SetRenderTransformAngle",
+        "size": 4,
+        "properties": [
+          {
+            "name": "Angle",
+            "offset": 0,
+            "size": 4,
+            "flags": "CPF_Parm | CPF_ZeroConstructor | CPF_IsPlainOldData | CPF_NoDestructor | CPF_HasGetValueTypeHash | CPF_NativeAccessSpecifierPublic",
+            "type": "FloatProperty"
+          }
+        ]
+      }
+    ],
+    "IsInputKeyDown": [
+      {
+        "path": "/Script/Engine.PlayerController:IsInputKeyDown",
+        "observedSteamBuild": "27024100",
+        "size": 32,
+        "properties": [
+          {
+            "name": "Key",
+            "offset": 0,
+            "size": 24,
+            "flags": "CPF_Parm | CPF_HasGetValueTypeHash | CPF_NativeAccessSpecifierPublic",
+            "type": "StructProperty",
+            "struct": "/Script/InputCore.Key"
+          },
+          {
+            "name": "ReturnValue",
+            "offset": 24,
+            "size": 1,
+            "flags": "CPF_Parm | CPF_OutParm | CPF_ZeroConstructor | CPF_ReturnParm | CPF_IsPlainOldData | CPF_NoDestructor | CPF_HasGetValueTypeHash | CPF_NativeAccessSpecifierPublic",
+            "type": "BoolProperty"
+          }
+        ]
+      }
+    ],
+    "WasInputKeyJustPressed": [
+      {
+        "path": "/Script/Engine.PlayerController:WasInputKeyJustPressed",
+        "observedSteamBuild": "27024100",
+        "size": 32,
+        "properties": [
+          {
+            "name": "Key",
+            "offset": 0,
+            "size": 24,
+            "flags": "CPF_Parm | CPF_HasGetValueTypeHash | CPF_NativeAccessSpecifierPublic",
+            "type": "StructProperty",
+            "struct": "/Script/InputCore.Key"
+          },
+          {
+            "name": "ReturnValue",
+            "offset": 24,
+            "size": 1,
+            "flags": "CPF_Parm | CPF_OutParm | CPF_ZeroConstructor | CPF_ReturnParm | CPF_IsPlainOldData | CPF_NoDestructor | CPF_HasGetValueTypeHash | CPF_NativeAccessSpecifierPublic",
+            "type": "BoolProperty"
+          }
+        ]
+      }
+    ],
     "GetCurrentLanguage": [
       {
         "path": "/Script/Engine.KismetInternationalizationLibrary:GetCurrentLanguage",

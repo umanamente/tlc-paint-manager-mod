@@ -65,6 +65,53 @@ class UIPreferenceQueueTests(unittest.TestCase):
         self.lua.execute('package.path=scripts_path.."/?.lua;"..package.path')
         self.lua.execute(FIXTURE + FRONTEND)
 
+    def test_confirm_two_kit_changes_after_one_authoritative_write(self):
+        self.lua.execute('''
+            local receipts=0
+            local function done(ok) assert(ok); receipts=receipts+1 end
+            assert(prefs:change_confirmed({showNames=true,shipRadiusCm=4100},done)=="pending")
+            assert(not prefs:change_confirmed({showNames=false,uiLanguage="ru"},done))
+            assert(receipts==0)
+            pref_drain()
+            assert(receipts==1 and #dispatches==1 and authoritative.sections.settings.data.shipRadiusCm==4100)
+        ''')
+
+    def test_external_setting_receipt_follows_committed_snapshot(self):
+        self.lua.execute('''
+        receipts = {}
+        function complete(saved, reason) receipts[#receipts+1] = {saved=saved, reason=reason} end
+        assert(prefs:change_setting("showNames",true,complete)=="pending")
+        assert(visible_settings.showNames==true and prefs.settings.showNames==false and #receipts==0)
+        local ok, issue = prefs:change_setting("showNames",true,complete)
+        assert(not ok and issue=="settings_busy")
+        pref_drain()
+        assert(#receipts==1 and receipts[1].saved==true and prefs.settings.showNames==true)
+        assert(prefs:change_setting("showNames",false,complete)=="pending")
+        fail_write=true;pref_drain();fail_write=false
+        assert(#receipts==2 and receipts[2].reason=="settings_write_failed")
+        assert(visible_settings.showNames==true and prefs.settings.showNames==true)
+        ''')
+
+    def test_external_receipts_detect_supersession_and_scope_retirement(self):
+        self.lua.execute('''
+        receipts = {}
+        function complete(saved, reason) receipts[#receipts+1] = {saved=saved, reason=reason} end
+        assert(prefs:change_setting("showNames",true,complete)=="pending")
+        assert(prefs:change_settings({showNames=false}))
+        assert(#receipts==1 and receipts[1].reason=="settings_conflict")
+        pref_drain()
+        assert(#receipts==1 and prefs.settings.showNames==false)
+        assert(prefs:change_setting("showNames",true,complete)=="pending")
+        local generation=prefs.generation
+        prefs:reset()
+        assert(#receipts==2 and receipts[2].reason=="settings_unavailable" and prefs.generation==generation+1)
+        assert(prefs:load(authoritative))
+        assert(prefs:change_setting("showNames",true,complete)=="pending")
+        pref_step(true)
+        prefs:reset()
+        assert(#receipts==3 and receipts[3].reason=="result_unknown")
+        ''')
+
     def test_language_choice_publishes_immediately_rolls_back_and_survives_reopen(self):
         self.lua.execute('''
         assert(visible_settings.uiLanguage=="auto")

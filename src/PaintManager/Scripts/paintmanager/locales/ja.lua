@@ -277,4 +277,11 @@ return {
     ["main.settings.invalid_paint"] = "この塗料はまだお気に入りに追加できません。",
     ["main.settings.failed"] = "設定を確認できませんでした：{error}",
     ["main.settings.developer_hidden"] = "開発者ツールを非表示にしました。",
+    ["main.settings.session_applied"] = "このセッションに適用しました。",
+    ["ui.caretakerkit.settings"] = "PaintManager の設定",
+    ["main.settings.kit_saved"] = "設定を保存しました。",
+    ["ui.caretakerkit.start_page"] = "起動時のタブ",
+    ["ui.caretakerkit.snapshot"] = "塗料データのスナップショットを記録",
+    ["ui.caretakerkit.discovery"] = "塗料オブジェクトを検索",
+    ["ui.caretakerkit.jmap"] = "JMAP をエクスポート",
 }

@@ -25,7 +25,7 @@ msgid "PaintManager action"
 msgstr ""
 
 #. Label for the language selector in the mod's Settings. It controls messages written by PaintManager.
-#: src/PaintManager/Scripts/paintmanager/locales/en_ui.lua:11 src/PaintManager/Scripts/paintmanager/ui.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_ui.lua:11 src/PaintManager/Scripts/paintmanager/kit_preferences.lua src/PaintManager/Scripts/paintmanager/ui.lua
 msgctxt "ui.settings.language"
 msgid "PaintManager language"
 msgstr ""
@@ -79,7 +79,7 @@ msgid "Close"
 msgstr ""
 
 #. Button added to the game's paint editor. Opens the mod's main window.
-#: src/PaintManager/Scripts/paintmanager/locales/en_ui.lua:40 src/PaintManager/Scripts/paintmanager/ui.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_ui.lua:40 src/PaintManager/Scripts/paintmanager/caretakerkit.lua src/PaintManager/Scripts/paintmanager/ui.lua
 msgctxt "ui.button.open_paintmanager"
 msgid "Open PaintManager"
 msgstr ""
@@ -221,19 +221,19 @@ msgid "{name} ({count})"
 msgstr ""
 
 #. Settings checkbox for displaying each paint name below its tile in the grid.
-#: src/PaintManager/Scripts/paintmanager/locales/en_ui.lua:108 src/PaintManager/Scripts/paintmanager/ui.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_ui.lua:108 src/PaintManager/Scripts/paintmanager/caretakerkit.lua src/PaintManager/Scripts/paintmanager/kit_preferences.lua src/PaintManager/Scripts/paintmanager/ui.lua
 msgctxt "ui.settings.names"
 msgid "Show paint names"
 msgstr ""
 
 #. Checkbox in ordinary Settings that reveals or hides the English-language Debug tab.
-#: src/PaintManager/Scripts/paintmanager/locales/en_ui.lua:110 src/PaintManager/Scripts/paintmanager/ui.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_ui.lua:110 src/PaintManager/Scripts/paintmanager/kit_preferences.lua src/PaintManager/Scripts/paintmanager/ui.lua
 msgctxt "ui.settings.developer"
 msgid "Show developer tools"
 msgstr ""
 
 #. Settings control for switching the size of paint tiles in the grid.
-#: src/PaintManager/Scripts/paintmanager/locales/en_ui.lua:112 src/PaintManager/Scripts/paintmanager/ui.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_ui.lua:112 src/PaintManager/Scripts/paintmanager/kit_preferences.lua src/PaintManager/Scripts/paintmanager/ui.lua
 msgctxt "ui.settings.density"
 msgid "Tile size"
 msgstr ""
@@ -258,19 +258,19 @@ msgid "Comfortable"
 msgstr ""
 
 #. Settings control for cycling through sort orders for paints.
-#: src/PaintManager/Scripts/paintmanager/locales/en_ui.lua:120 src/PaintManager/Scripts/paintmanager/ui.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_ui.lua:120 src/PaintManager/Scripts/paintmanager/kit_preferences.lua src/PaintManager/Scripts/paintmanager/ui.lua
 msgctxt "ui.settings.sort"
 msgid "Sort order"
 msgstr ""
 
 #. Settings label above distance options. The radius is measured from the ship for both storage scans and connection.
-#: src/PaintManager/Scripts/paintmanager/locales/en_ui.lua:122 src/PaintManager/Scripts/paintmanager/ui.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_ui.lua:122 src/PaintManager/Scripts/paintmanager/kit_preferences.lua src/PaintManager/Scripts/paintmanager/ui.lua
 msgctxt "ui.settings.ship_radius"
 msgid "Ship scan radius"
 msgstr ""
 
 #. Settings heading for the single-color transfer target. Counts cans already in the backpack toward the target.
-#: src/PaintManager/Scripts/paintmanager/locales/en_ui.lua:124 src/PaintManager/Scripts/paintmanager/ui.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_ui.lua:124 src/PaintManager/Scripts/paintmanager/kit_preferences.lua src/PaintManager/Scripts/paintmanager/ui.lua
 msgctxt "ui.settings.backpack_target"
 msgid "Backpack target for selected paint"
 msgstr ""
@@ -282,13 +282,13 @@ msgid "Paint transfers"
 msgstr ""
 
 #. Settings checkbox that extends the game's Deposit similar action to match paint of every color if the destination already has paint.
-#: src/PaintManager/Scripts/paintmanager/locales/en_ui.lua:128 src/PaintManager/Scripts/paintmanager/ui.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_ui.lua:128 src/PaintManager/Scripts/paintmanager/kit_preferences.lua src/PaintManager/Scripts/paintmanager/ui.lua
 msgctxt "ui.settings.deposit_similar_all_colors"
 msgid "Group all colors in Deposit similar"
 msgstr ""
 
 #. Settings checkbox controlling the extra paint-only button on a game's open storage box. Use the same button name as ui.transfer.deposit_all_paints.
-#: src/PaintManager/Scripts/paintmanager/locales/en_ui.lua:130 src/PaintManager/Scripts/paintmanager/ui.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_ui.lua:130 src/PaintManager/Scripts/paintmanager/kit_preferences.lua src/PaintManager/Scripts/paintmanager/ui.lua
 msgctxt "ui.settings.show_deposit_all_paints"
 msgid "Show Deposit all paints button"
 msgstr ""
@@ -1727,4 +1727,46 @@ msgstr ""
 #: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:251 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
 msgctxt "main.settings.developer_hidden"
 msgid "Developer tools were hidden."
+msgstr ""
+
+#. Confirmation when a preference applies until the game closes.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:260 src/PaintManager/Scripts/main.lua
+msgctxt "main.settings.session_applied"
+msgid "Applied for this session."
+msgstr ""
+
+#. Wheel action opening the Settings tab of the mod.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:262 src/PaintManager/Scripts/paintmanager/caretakerkit.lua
+msgctxt "ui.caretakerkit.settings"
+msgid "PaintManager Settings"
+msgstr ""
+
+#. Confirmation after writing Update 7 preferences for the current Steam account.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:264 src/PaintManager/Scripts/main.lua
+msgctxt "main.settings.kit_saved"
+msgid "Settings saved."
+msgstr ""
+
+#. Kit preference selecting the tab shown when opening the mod.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:266 src/PaintManager/Scripts/paintmanager/kit_preferences.lua
+msgctxt "ui.caretakerkit.start_page"
+msgid "Opening tab"
+msgstr ""
+
+#. Diagnostic action that records a snapshot of paint data.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:268 src/PaintManager/Scripts/main.lua
+msgctxt "ui.caretakerkit.snapshot"
+msgid "Record paint snapshot"
+msgstr ""
+
+#. Diagnostic action that inspects paint-related game objects.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:270 src/PaintManager/Scripts/main.lua
+msgctxt "ui.caretakerkit.discovery"
+msgid "Run paint discovery"
+msgstr ""
+
+#. Diagnostic action that exports the Unreal reflection map.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:272 src/PaintManager/Scripts/main.lua
+msgctxt "ui.caretakerkit.jmap"
+msgid "Export JMAP"
 msgstr ""

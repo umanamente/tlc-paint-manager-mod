@@ -26,7 +26,7 @@ class LuaPackagingTests(unittest.TestCase):
         (self.root / "mod.json").write_text(json.dumps(self.metadata), encoding="utf-8")
         write_player_docs(self.root)
         self.scripts = self.root / "src/PaintManager/Scripts"
-        (self.scripts / "paintmanager").mkdir(parents=True)
+        (self.scripts / "paintmanager").mkdir(parents=True, exist_ok=True)
         (self.scripts / "main.lua").write_text("return {}", encoding="utf-8")
         (self.scripts / "paintmanager/config.lua").write_text(
             'return {\n version = "0.2.0-dev.38",\n reference_build = "25982825",\n}\n', encoding="utf-8")

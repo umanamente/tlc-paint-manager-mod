@@ -381,6 +381,8 @@ def payload(root: Path = ROOT) -> tuple[dict, dict[str, bytes]]:
     metadata, files = checked_sources(root)
     scripts = root / "src" / MOD_ID / "Scripts"
     result = {"Scripts/" + file.relative_to(scripts).as_posix(): file.read_bytes() for file in files}
+    vendor_license = "Scripts/paintmanager/vendor/LICENSE"
+    result[vendor_license] = owned_path(root, f"src/{MOD_ID}/{vendor_license}").read_bytes()
     gamer_docs = "docs/gamers"
     release_paths = ["LICENSE", "mod.json"]
     release_paths.extend(f"{gamer_docs}/{name}" for name in ("README.md", *PLAYER_GUIDES))

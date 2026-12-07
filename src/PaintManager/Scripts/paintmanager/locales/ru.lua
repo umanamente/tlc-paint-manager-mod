@@ -277,4 +277,11 @@ return {
     ["main.settings.invalid_paint"] = "Эту краску пока нельзя добавить в избранное.",
     ["main.settings.failed"] = "Не удалось подтвердить сохранение настроек. {error}",
     ["main.settings.developer_hidden"] = "Инструменты разработчика скрыты.",
+    ["main.settings.session_applied"] = "Применено до конца сеанса.",
+    ["ui.caretakerkit.settings"] = "Настройки PaintManager",
+    ["main.settings.kit_saved"] = "Настройки сохранены.",
+    ["ui.caretakerkit.start_page"] = "Вкладка при открытии",
+    ["ui.caretakerkit.snapshot"] = "Записать снимок данных о красках",
+    ["ui.caretakerkit.discovery"] = "Найти игровые объекты красок",
+    ["ui.caretakerkit.jmap"] = "Экспортировать JMAP",
 }

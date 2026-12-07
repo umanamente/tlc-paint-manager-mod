@@ -277,4 +277,11 @@ return {
     ["main.settings.invalid_paint"] = "Diese Farbe kann noch nicht zu den Favoriten hinzugefügt werden.",
     ["main.settings.failed"] = "Einstellungen konnten nicht bestätigt werden: {error}",
     ["main.settings.developer_hidden"] = "Die Entwicklerwerkzeuge wurden ausgeblendet.",
+    ["main.settings.session_applied"] = "Für diese Sitzung übernommen.",
+    ["ui.caretakerkit.settings"] = "PaintManager-Einstellungen",
+    ["main.settings.kit_saved"] = "Einstellungen gespeichert.",
+    ["ui.caretakerkit.start_page"] = "Startregisterkarte",
+    ["ui.caretakerkit.snapshot"] = "Farbdaten aufzeichnen",
+    ["ui.caretakerkit.discovery"] = "Farbobjekte suchen",
+    ["ui.caretakerkit.jmap"] = "JMAP exportieren",
 }

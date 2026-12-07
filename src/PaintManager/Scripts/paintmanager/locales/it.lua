@@ -277,4 +277,11 @@ return {
     ["main.settings.invalid_paint"] = "Questa vernice non può ancora essere aggiunta ai preferiti.",
     ["main.settings.failed"] = "Impossibile confermare le impostazioni: {error}",
     ["main.settings.developer_hidden"] = "Gli strumenti per sviluppatori sono stati nascosti.",
+    ["main.settings.session_applied"] = "Applicato per questa sessione.",
+    ["ui.caretakerkit.settings"] = "Impostazioni di PaintManager",
+    ["main.settings.kit_saved"] = "Impostazioni salvate.",
+    ["ui.caretakerkit.start_page"] = "Scheda iniziale",
+    ["ui.caretakerkit.snapshot"] = "Registra i dati delle vernici",
+    ["ui.caretakerkit.discovery"] = "Cerca gli oggetti vernice",
+    ["ui.caretakerkit.jmap"] = "Esporta JMAP",
 }

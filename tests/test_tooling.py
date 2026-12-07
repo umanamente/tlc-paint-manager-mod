@@ -18,6 +18,9 @@ def write_player_docs(root):
     docs = root / "docs/gamers"
     docs.mkdir(parents=True)
     (root / "LICENSE").write_bytes(b"Fixture license")
+    license_path = root / "src/PaintManager/Scripts/paintmanager/vendor/LICENSE"
+    license_path.parent.mkdir(parents=True, exist_ok=True)
+    license_path.write_bytes(b"Fixture SDK license")
     banner = "src/PaintManager/Assets/Branding/readme-banner.png"
     (root / banner).parent.mkdir(parents=True, exist_ok=True)
     (root / banner).write_bytes(b"Fixture banner")

@@ -124,9 +124,11 @@ class I18nTests(unittest.TestCase):
 
     def test_authored_project_files_have_no_literal_cyrillic_outside_future_locales(self):
         paths = [ROOT / name for name in ("README.md", "AGENTS.md", "CHANGELOG.md")]
+        upstream_sdk = SCRIPTS / "paintmanager/vendor/CaretakerKitClient.lua"
         for directory in ("src", "tests", "tools", "docs"):
             paths.extend(path for path in (ROOT / directory).rglob("*")
                          if path.suffix in {".lua", ".py", ".md", ".json", ".txt"}
+                         and path != upstream_sdk
                          and not (path.parent == SCRIPTS / "paintmanager/locales"
                                   and not path.name.startswith("en_")))
         forbidden = re.compile(r"[\u0400-\u052f]")

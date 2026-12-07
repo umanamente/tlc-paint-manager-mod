@@ -277,4 +277,11 @@ return {
     ["main.settings.invalid_paint"] = "Den här färgen kan inte läggas till bland favoriterna ännu.",
     ["main.settings.failed"] = "Inställningarna kunde inte bekräftas: {error}",
     ["main.settings.developer_hidden"] = "Utvecklarverktygen har dolts.",
+    ["main.settings.session_applied"] = "Gäller för den här sessionen.",
+    ["ui.caretakerkit.settings"] = "Inställningar för PaintManager",
+    ["main.settings.kit_saved"] = "Inställningarna har sparats.",
+    ["ui.caretakerkit.start_page"] = "Startflik",
+    ["ui.caretakerkit.snapshot"] = "Spara en ögonblicksbild av färgdata",
+    ["ui.caretakerkit.discovery"] = "Sök efter färgobjekt",
+    ["ui.caretakerkit.jmap"] = "Exportera JMAP",
 }

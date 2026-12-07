@@ -254,4 +254,20 @@ return {
     ["main.status.closed"] = "Window closed",
     ["main.status.jmap_returned"] = "DumpJMAP returned; see the receipt and UE4SS.log for the actual JMAP file",
     -- END ENGLISH ONLY
+    -- BEGIN ENGLISH ONLY
+    -- END ENGLISH ONLY
+    -- TRANSLATORS: Confirmation when a preference applies until the game closes.
+    ["main.settings.session_applied"] = "Applied for this session.",
+    -- TRANSLATORS: Wheel action opening the Settings tab of the mod.
+    ["ui.caretakerkit.settings"] = "PaintManager Settings",
+    -- TRANSLATORS: Confirmation after writing Update 7 preferences for the current Steam account.
+    ["main.settings.kit_saved"] = "Settings saved.",
+    -- TRANSLATORS: Kit preference selecting the tab shown when opening the mod.
+    ["ui.caretakerkit.start_page"] = "Opening tab",
+    -- TRANSLATORS: Diagnostic action that records a snapshot of paint data.
+    ["ui.caretakerkit.snapshot"] = "Record paint snapshot",
+    -- TRANSLATORS: Diagnostic action that inspects paint-related game objects.
+    ["ui.caretakerkit.discovery"] = "Run paint discovery",
+    -- TRANSLATORS: Diagnostic action that exports the Unreal reflection map.
+    ["ui.caretakerkit.jmap"] = "Export JMAP",
 }

@@ -277,4 +277,11 @@ return {
     ["main.settings.invalid_paint"] = "Цю фарбу поки що не можна додати до улюблених.",
     ["main.settings.failed"] = "Не вдалося підтвердити налаштування: {error}",
     ["main.settings.developer_hidden"] = "Інструменти розробника приховано.",
+    ["main.settings.session_applied"] = "Застосовано до кінця сеансу.",
+    ["ui.caretakerkit.settings"] = "Налаштування PaintManager",
+    ["main.settings.kit_saved"] = "Налаштування збережено.",
+    ["ui.caretakerkit.start_page"] = "Початкова вкладка",
+    ["ui.caretakerkit.snapshot"] = "Записати знімок даних про фарби",
+    ["ui.caretakerkit.discovery"] = "Знайти ігрові об’єкти фарб",
+    ["ui.caretakerkit.jmap"] = "Експортувати JMAP",
 }

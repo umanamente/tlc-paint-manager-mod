@@ -1738,3 +1738,45 @@ msgstr "Asetuksia ei voitu vahvistaa: {error}"
 msgctxt "main.settings.developer_hidden"
 msgid "Developer tools were hidden."
 msgstr "Kehittäjätyökalut on piilotettu."
+
+#. Confirmation when a preference applies until the game closes.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:260
+msgctxt "main.settings.session_applied"
+msgid "Applied for this session."
+msgstr "Käytössä tämän istunnon ajan."
+
+#. Wheel action opening the Settings tab of the mod.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:262
+msgctxt "ui.caretakerkit.settings"
+msgid "PaintManager Settings"
+msgstr "PaintManagerin asetukset"
+
+#. Confirmation after writing Update 7 preferences for the current Steam account.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:264
+msgctxt "main.settings.kit_saved"
+msgid "Settings saved."
+msgstr "Asetukset tallennettu."
+
+#. Kit preference selecting the tab shown when opening the mod.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:266
+msgctxt "ui.caretakerkit.start_page"
+msgid "Opening tab"
+msgstr "Aloitusvälilehti"
+
+#. Diagnostic action that records a snapshot of paint data.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:268
+msgctxt "ui.caretakerkit.snapshot"
+msgid "Record paint snapshot"
+msgstr "Tallenna maalitietojen tilannekuva"
+
+#. Diagnostic action that inspects paint-related game objects.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:270
+msgctxt "ui.caretakerkit.discovery"
+msgid "Run paint discovery"
+msgstr "Etsi maaliobjektit"
+
+#. Diagnostic action that exports the Unreal reflection map.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:272
+msgctxt "ui.caretakerkit.jmap"
+msgid "Export JMAP"
+msgstr "Vie JMAP"

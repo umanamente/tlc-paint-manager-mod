@@ -47,7 +47,7 @@ function M.new(callbacks)
     callbacks = callbacks or {}
     local initial = defaults()
     return setmetatable({ default_settings = initial, callbacks = callbacks, settings = copy(initial),
-        favorites = {}, pending = {}, by_key = {}, loaded = false }, Controller)
+        favorites = {}, pending = {}, by_key = {}, loaded = false, generation = 0 }, Controller)
 end
 function Controller:_ready()
     if type(self.callbacks.ready) ~= "function" then return nil end
@@ -71,13 +71,24 @@ end
 function Controller:_error(code, detail)
     if type(self.callbacks.error) == "function" then self.callbacks.error(code, detail) end
 end
+local function notify(entry, saved, reason)
+    local complete = entry.complete
+    entry.complete = nil
+    if complete then pcall(complete, saved, reason) end
+end
 function Controller:reset()
-    if self.active and self.active.job and type(self.active.job.cancel) == "function" then
-        pcall(self.active.job.cancel, self.active.job, "Preference scope retired")
+    local active, pending = self.active, self.pending
+    if active and active.job and type(active.job.cancel) == "function" then
+        pcall(active.job.cancel, active.job, "Preference scope retired")
     end
+    self.generation = self.generation + 1
     self.active, self.bound, self.loaded = nil, nil, false
     self.settings, self.favorites, self.pending, self.by_key = copy(self.default_settings), {}, {}, {}
     self:_publish()
+    if active then
+        for _, entry in ipairs(active.entries) do notify(entry, nil, "result_unknown") end
+    end
+    for _, entry in ipairs(pending) do notify(entry, nil, "settings_unavailable") end
 end
 function Controller:load(value)
     local sections = type(value) == "table" and value.sections
@@ -117,7 +128,9 @@ function Controller:_admit()
 end
 function Controller:_queue(entry)
     local previous = self.by_key[entry.key]
-    if previous then previous.value = entry.value
+    if previous then
+        previous.value = entry.value
+        notify(previous, nil, "settings_conflict")
     else self.pending[#self.pending + 1], self.by_key[entry.key] = entry, entry end
 end
 function Controller:change_settings(changes)
@@ -143,6 +156,34 @@ function Controller:change_settings(changes)
     for _, entry in ipairs(edits) do self:_queue(entry) end
     self:_publish()
     return true, "preferences_queued"
+end
+function Controller:change_confirmed(changes, complete)
+    if type(complete) ~= "function" then return nil, "settings_invalid_value" end
+    for name in pairs(changes) do
+        local key = "setting:" .. name
+        if self.by_key[key] then return nil, "settings_busy" end
+        for _, entry in ipairs(self.active and self.active.entries or {}) do
+            if entry.key == key then return nil, "settings_busy" end
+        end
+    end
+    local accepted, reason = self:change_settings(changes)
+    if not accepted or reason ~= "preferences_queued" then return accepted or nil, reason end
+    local remaining, failure = 0, nil
+    local function settled(ok, why)
+        if not ok then failure = why or "settings_write_failed" end
+        remaining = remaining - 1
+        if remaining == 0 then complete(not failure or nil, failure) end
+    end
+    for name in pairs(changes) do
+        local entry = self.by_key["setting:" .. name]
+        if entry then remaining = remaining + 1; entry.complete = settled end
+    end
+    return "pending"
+end
+
+function Controller:change_setting(name, value, complete)
+    if not valid_setting(name, value) then return nil, "settings_invalid_value" end
+    return self:change_confirmed({[name]=value}, complete)
 end
 function Controller:favorite(asset_type, asset_name, enabled)
     local ok, identity = pcall(document.favorite_key, asset_type, asset_name)
@@ -194,6 +235,15 @@ function Controller:_settle(progress, value)
     if progress.state ~= "done" then
         self:_error((progress.localCommitted or progress.localUncertain or progress.publicationPending)
             and "preferences_save_uncertain" or "preferences_save_failed", progress.error or progress.reason)
+    end
+    local uncertain = progress.localCommitted or progress.localUncertain or progress.publicationPending
+    for _, entry in ipairs(active.entries) do
+        if progress.state == "done" and current and same_scope(current, active.scope)
+            and entry.kind == "setting" and self.settings[entry.name] == entry.value then
+            notify(entry, true)
+        else
+            notify(entry, nil, (uncertain or progress.state == "done") and "result_unknown" or "settings_write_failed")
+        end
     end
     return active
 end

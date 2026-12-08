@@ -270,4 +270,26 @@ return {
     ["ui.caretakerkit.discovery"] = "Run paint discovery",
     -- TRANSLATORS: Diagnostic action that exports the Unreal reflection map.
     ["ui.caretakerkit.jmap"] = "Export JMAP",
+    -- TRANSLATORS: Inline summary of the PaintManager names setting in Caretaker Kit.
+    ["ui.caretakerkit.short.names"] = "Show names under the paint swatches.",
+    -- TRANSLATORS: Inline summary of the PaintManager language setting in Caretaker Kit.
+    ["ui.caretakerkit.short.language"] = "Language of the mod interface and help.",
+    -- TRANSLATORS: Inline summary of the PaintManager density setting in Caretaker Kit.
+    ["ui.caretakerkit.short.density"] = "Choose how many colors fit on a row.",
+    -- TRANSLATORS: Inline summary of the PaintManager sort setting in Caretaker Kit.
+    ["ui.caretakerkit.short.sort"] = "Favorites stay at the top of each list.",
+    -- TRANSLATORS: Inline summary of the PaintManager lastPage setting in Caretaker Kit.
+    ["ui.caretakerkit.short.lastPage"] = "Choose the first tab to display.",
+    -- TRANSLATORS: Inline summary of the PaintManager ship_radius setting in Caretaker Kit.
+    ["ui.caretakerkit.short.ship_radius"] = "Sets the reach of ship storage and the player connection.",
+    -- TRANSLATORS: Inline summary of the PaintManager quantity setting in Caretaker Kit.
+    ["ui.caretakerkit.short.quantity"] = "Backpack target for a single paint color.",
+    -- TRANSLATORS: Inline summary of the PaintManager similar setting in Caretaker Kit.
+    ["ui.caretakerkit.short.similar"] = "Include other colors when depositing similar items.",
+    -- TRANSLATORS: Inline summary of the PaintManager deposit setting in Caretaker Kit.
+    ["ui.caretakerkit.short.deposit"] = "Add a paint-only action to an open storage box.",
+    -- TRANSLATORS: Inline summary of the PaintManager developer setting in Caretaker Kit.
+    ["ui.caretakerkit.short.developer"] = "Show the Debug tab inside PaintManager.",
+    -- TRANSLATORS: Detailed help for the PaintManager opening_help setting in Caretaker Kit.
+    ["ui.caretakerkit.help.lastPage"] = "Select the page PaintManager displays when you next open its window.",
 }

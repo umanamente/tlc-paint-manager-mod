@@ -1778,3 +1778,58 @@ msgstr "塗料オブジェクトを検索"
 msgctxt "ui.caretakerkit.jmap"
 msgid "Export JMAP"
 msgstr "JMAP をエクスポート"
+
+#. Inline summary of the PaintManager names setting in Caretaker Kit.
+msgctxt "ui.caretakerkit.short.names"
+msgid "Show names under the paint swatches."
+msgstr "塗料の見本の下に名前を表示します。"
+
+#. Inline summary of the PaintManager language setting in Caretaker Kit.
+msgctxt "ui.caretakerkit.short.language"
+msgid "Language of the mod interface and help."
+msgstr "MOD の画面とヘルプの表示言語です。"
+
+#. Inline summary of the PaintManager density setting in Caretaker Kit.
+msgctxt "ui.caretakerkit.short.density"
+msgid "Choose how many colors fit on a row."
+msgstr "1 行に表示する色の数を選びます。"
+
+#. Inline summary of the PaintManager sort setting in Caretaker Kit.
+msgctxt "ui.caretakerkit.short.sort"
+msgid "Favorites stay at the top of each list."
+msgstr "お気に入りは各リストの先頭に表示されます。"
+
+#. Inline summary of the PaintManager lastPage setting in Caretaker Kit.
+msgctxt "ui.caretakerkit.short.lastPage"
+msgid "Choose the first tab to display."
+msgstr "最初に表示するタブを選びます。"
+
+#. Inline summary of the PaintManager ship_radius setting in Caretaker Kit.
+msgctxt "ui.caretakerkit.short.ship_radius"
+msgid "Sets the reach of ship storage and the player connection."
+msgstr "船の収納を探す範囲とプレイヤーとの接続距離を設定します。"
+
+#. Inline summary of the PaintManager quantity setting in Caretaker Kit.
+msgctxt "ui.caretakerkit.short.quantity"
+msgid "Backpack target for a single paint color."
+msgstr "バックパックに確保する同じ色の塗料の数です。"
+
+#. Inline summary of the PaintManager similar setting in Caretaker Kit.
+msgctxt "ui.caretakerkit.short.similar"
+msgid "Include other colors when depositing similar items."
+msgstr "類似アイテムを預けるときに他の色も含めます。"
+
+#. Inline summary of the PaintManager deposit setting in Caretaker Kit.
+msgctxt "ui.caretakerkit.short.deposit"
+msgid "Add a paint-only action to an open storage box."
+msgstr "開いた収納箱に塗料だけを預ける操作を追加します。"
+
+#. Inline summary of the PaintManager developer setting in Caretaker Kit.
+msgctxt "ui.caretakerkit.short.developer"
+msgid "Show the Debug tab inside PaintManager."
+msgstr "PaintManager に Debug タブを表示します。"
+
+#. Detailed help for the PaintManager opening_help setting in Caretaker Kit.
+msgctxt "ui.caretakerkit.help.lastPage"
+msgid "Select the page PaintManager displays when you next open its window."
+msgstr "次に PaintManager のウィンドウを開いたときに表示するページを選びます。"

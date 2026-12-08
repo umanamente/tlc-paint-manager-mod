@@ -75,6 +75,46 @@ class SaveBridgeTests(unittest.TestCase):
     def run_lua(self, source):
         return self.lua.execute(source)
 
+    def setup_title(self):
+        self.run_lua('''
+        instance=object("Instance", "/Script/Voyage.VoyageGameInstance", 10)
+        primary=object("Title player", "/Script/Engine.LocalPlayer", 11)
+        api=object("Save service", "/Script/Voyage.VoyageSaveGame", 12)
+        user_id="76500000000000001"
+        function FindFirstOf(class) assert(class=="VoyageGameInstance"); return instance end
+        function instance:GetPrimaryPlayer() return primary end
+        function StaticFindObject(path)
+            if path=="/Script/Engine.Default__KismetSystemLibrary" then
+                return {GetProjectSavedDirectory=function() return "/test/" end}
+            elseif path=="/Script/Engine.Default__BlueprintPathsLibrary" then
+                return {DirectoryExists=function(_,dir) assert(dir=="/test/saves/"..user_id); return false end}
+            end
+            assert(path=="/Script/Voyage.Default__VoyageSaveGame"); return api
+        end
+        function api:GetSaveGameUserId(player) assert(player==primary); return user_id end
+        function api:GetSaveGameRootDirectory() return "/test/saves/" end
+        ''')
+
+    def test_primary_local_player_resolves_settings_without_a_controller_or_world(self):
+        self.setup_title()
+        self.run_lua('''
+        local path, early, exists = bridge.settings_paths()
+        assert(path=="/test/saves/"..user_id.."/PaintManager.library.json")
+        assert(early=="/test/PaintManager."..user_id..".settings.ini" and exists==false)
+        assert(bridge.capture_restored_context().status=="not_ready")
+        assert(native_reads==0 and native_writes==0)
+        ''')
+
+    def test_unavailable_or_changed_title_identity_never_selects_an_account(self):
+        for change in ('instance.valid=false', 'primary.valid=false', 'primary.class="Other"',
+                       'user_id=""', 'user_id="0"', 'user_id="7650000000000000x"',
+                       'api.GetSaveGameRootDirectory=function() return "" end',
+                       'api.GetSaveGameRootDirectory=function() primary.address=99; '
+                       'primary=object("Other", "/Script/Engine.LocalPlayer", 100); return "/test" end'):
+            with self.subTest(change=change):
+                self.setup_title()
+                self.run_lua(change + '; assert(not bridge.settings_paths())')
+
     def test_import_is_inert(self):
         self.assertEqual(self.lua.eval('native_reads+native_writes+lookups+name_calls'), 0)
 

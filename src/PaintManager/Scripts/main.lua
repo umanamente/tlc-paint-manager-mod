@@ -2284,12 +2284,7 @@ if ModRef and type(ModRef.GetSharedVariable) == "function" then
         end,
         text=t, language=function() return i18n.language end, writing=function() return preferences:is_busy() end,
         sessionOnly=not verified_build,
-        accountStore=build == game_build.update7 and function()
-            local base = save_bridge.capture_restored_context()
-            if base.status ~= "ready" then return end
-            local account = save_bridge.capture_restored_account(base.baseScopeId)
-            if account.status == "ready" then return account.libraryPath end
-        end or nil,
+        accountStore=build == game_build.update7 and save_bridge.settings_paths or nil,
         read=function()
             if not preferences.loaded or not storage_snapshot then return nil, "settings_loading" end
             return preferences.settings, preferences.generation

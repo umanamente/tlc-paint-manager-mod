@@ -2,6 +2,12 @@
 
 Run the [checkout checks](development.md#verify-a-checkout) for code and packaging changes. Python tests execute Lua against game-shaped fixtures, check persisted data and validate the release ZIP. Unreal widget lifetime, native transfer semantics and save restoration also need observations in a real game session.
 
+## Title-menu account settings
+
+On Update 7 (Steam build 27024100, UE4SS 527a483b, Kit 0.13.2), the title menu provided a primary LocalPlayer through `VoyageGameInstance:GetPrimaryPlayer()`. The game's `VoyageSaveGame:GetSaveGameUserId(LocalPlayer)` selected the expected Steam account while the gameplay restoration context was unavailable.
+
+In an isolated profile, PaintManager 0.4.0-dev.4 published a seeded 45 m radius, accepted 40 m through its Kit settings handler and read 40 m on a cold start. In a second profile without a SaveGames directory, it published the 35 m default and saved 50 m. After creating the empty account directory and restarting, it recovered 50 m and accepted 45 m in the same early preferences file. All checks ran at the title without loading a world.
+
 ## Update 7 qualification
 
 PaintManager 0.4.0-dev.2 was exercised on Steam build 27024100 with UE4SS 527a483b and Caretaker Kit 0.12.1. An isolated game installation loaded a copy of an existing manual save and its account library. The native signatures of all 248 engine and game methods in the reference inventory matched the running build.

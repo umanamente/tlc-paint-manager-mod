@@ -1782,3 +1782,58 @@ msgstr "Найти игровые объекты красок"
 msgctxt "ui.caretakerkit.jmap"
 msgid "Export JMAP"
 msgstr "Экспортировать JMAP"
+
+#. Inline summary of the PaintManager names setting in Caretaker Kit.
+msgctxt "ui.caretakerkit.short.names"
+msgid "Show names under the paint swatches."
+msgstr "Подписи под образцами красок."
+
+#. Inline summary of the PaintManager language setting in Caretaker Kit.
+msgctxt "ui.caretakerkit.short.language"
+msgid "Language of the mod interface and help."
+msgstr "Язык интерфейса и справки мода."
+
+#. Inline summary of the PaintManager density setting in Caretaker Kit.
+msgctxt "ui.caretakerkit.short.density"
+msgid "Choose how many colors fit on a row."
+msgstr "Количество цветов в одном ряду."
+
+#. Inline summary of the PaintManager sort setting in Caretaker Kit.
+msgctxt "ui.caretakerkit.short.sort"
+msgid "Favorites stay at the top of each list."
+msgstr "Избранные цвета остаются в начале списка."
+
+#. Inline summary of the PaintManager lastPage setting in Caretaker Kit.
+msgctxt "ui.caretakerkit.short.lastPage"
+msgid "Choose the first tab to display."
+msgstr "Вкладка, с которой открывается окно."
+
+#. Inline summary of the PaintManager ship_radius setting in Caretaker Kit.
+msgctxt "ui.caretakerkit.short.ship_radius"
+msgid "Sets the reach of ship storage and the player connection."
+msgstr "Дальность поиска ящиков и связи с кораблём."
+
+#. Inline summary of the PaintManager quantity setting in Caretaker Kit.
+msgctxt "ui.caretakerkit.short.quantity"
+msgid "Backpack target for a single paint color."
+msgstr "Запас банок одного цвета в рюкзаке."
+
+#. Inline summary of the PaintManager similar setting in Caretaker Kit.
+msgctxt "ui.caretakerkit.short.similar"
+msgid "Include other colors when depositing similar items."
+msgstr "Учитывать другие цвета при переносе похожих предметов."
+
+#. Inline summary of the PaintManager deposit setting in Caretaker Kit.
+msgctxt "ui.caretakerkit.short.deposit"
+msgid "Add a paint-only action to an open storage box."
+msgstr "Добавить в окно ящика кнопку переноса красок."
+
+#. Inline summary of the PaintManager developer setting in Caretaker Kit.
+msgctxt "ui.caretakerkit.short.developer"
+msgid "Show the Debug tab inside PaintManager."
+msgstr "Открывает вкладку Debug в PaintManager."
+
+#. Detailed help for the PaintManager opening_help setting in Caretaker Kit.
+msgctxt "ui.caretakerkit.help.lastPage"
+msgid "Select the page PaintManager displays when you next open its window."
+msgstr "Выберите страницу, которую PaintManager покажет при следующем открытии окна."

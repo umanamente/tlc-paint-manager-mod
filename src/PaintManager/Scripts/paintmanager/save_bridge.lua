@@ -75,10 +75,11 @@ end
 
 -- This is the game's account resolver, not a last-save/slot-name heuristic.
 -- Only the researched Steam account shape is admitted by this build.
-local function account(current)
-    local player = current.controller.Player
+local function native_account(player, expected_controller)
     assert(is_a(player, "/Script/Engine.LocalPlayer"), "Current native local player is unavailable")
-    assert(identity(player.PlayerController) == identity(current.controller), "Native account controller changed")
+    if expected_controller then
+        assert(identity(player.PlayerController) == identity(expected_controller), "Native account controller changed")
+    end
     local object = StaticFindObject("/Script/Voyage.Default__VoyageSaveGame")
     assert(is_a(object, "/Script/Voyage.VoyageSaveGame"), "Native save-account resolver is unavailable")
     local value = safe.text(object:GetSaveGameUserId(player))
@@ -90,7 +91,33 @@ local function account(current)
     -- Both absolute and game-relative native roots are allowed. The root is
     -- returned by the game; only the fixed basename and validated account ID
     -- are appended. No directory enumeration or account guessing is used.
-    return value, root .. "/" .. value .. "/PaintManager.library.json"
+    return value, root .. "/" .. value .. "/PaintManager.library.json", root
+end
+
+local function account(current)
+    return native_account(current.controller.Player, current.controller)
+end
+
+-- Scalar account preferences are available before the first world is restored.
+-- The game's primary LocalPlayer is also the player used by the title's save picker.
+function M.settings_paths()
+    local ok, library, early, account_dir_exists = pcall(function()
+        local instance = FindFirstOf("VoyageGameInstance")
+        assert(is_a(instance, "/Script/Voyage.VoyageGameInstance"), "Game instance is unavailable")
+        local player = instance:GetPrimaryPlayer()
+        local id, library_path, root = native_account(player)
+        local paths = StaticFindObject("/Script/Engine.Default__BlueprintPathsLibrary")
+        local system = StaticFindObject("/Script/Engine.Default__KismetSystemLibrary")
+        local saved = safe.text(system:GetProjectSavedDirectory())
+        assert(type(saved) == "string" and #saved > 0 and not saved:find("%z"), "Project save root is unavailable")
+        local early_path = saved:gsub("\\", "/"):gsub("/+$", "") .. "/PaintManager." .. id .. ".settings.ini"
+        local exists = paths:DirectoryExists(root .. "/" .. id)
+        assert(type(exists) == "boolean", "Account directory is unavailable")
+        assert(identity(instance:GetPrimaryPlayer()) == identity(player), "Primary local player changed")
+        return library_path, early_path, exists
+    end)
+    if ok then return library, early, account_dir_exists end
+    return nil, tostring(library)
 end
 
 function M.capture_context()

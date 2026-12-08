@@ -1778,3 +1778,58 @@ msgstr "Sök efter färgobjekt"
 msgctxt "ui.caretakerkit.jmap"
 msgid "Export JMAP"
 msgstr "Exportera JMAP"
+
+#. Inline summary of the PaintManager names setting in Caretaker Kit.
+msgctxt "ui.caretakerkit.short.names"
+msgid "Show names under the paint swatches."
+msgstr "Visa namn under färgproverna."
+
+#. Inline summary of the PaintManager language setting in Caretaker Kit.
+msgctxt "ui.caretakerkit.short.language"
+msgid "Language of the mod interface and help."
+msgstr "Språk för moddens gränssnitt och hjälp."
+
+#. Inline summary of the PaintManager density setting in Caretaker Kit.
+msgctxt "ui.caretakerkit.short.density"
+msgid "Choose how many colors fit on a row."
+msgstr "Välj hur många färger som ryms på en rad."
+
+#. Inline summary of the PaintManager sort setting in Caretaker Kit.
+msgctxt "ui.caretakerkit.short.sort"
+msgid "Favorites stay at the top of each list."
+msgstr "Favoriter visas överst i varje lista."
+
+#. Inline summary of the PaintManager lastPage setting in Caretaker Kit.
+msgctxt "ui.caretakerkit.short.lastPage"
+msgid "Choose the first tab to display."
+msgstr "Välj vilken flik som visas först."
+
+#. Inline summary of the PaintManager ship_radius setting in Caretaker Kit.
+msgctxt "ui.caretakerkit.short.ship_radius"
+msgid "Sets the reach of ship storage and the player connection."
+msgstr "Räckvidd för sökning efter skeppets förråd och för anslutning till spelaren."
+
+#. Inline summary of the PaintManager quantity setting in Caretaker Kit.
+msgctxt "ui.caretakerkit.short.quantity"
+msgid "Backpack target for a single paint color."
+msgstr "Önskat antal burkar av en färg i ryggsäcken."
+
+#. Inline summary of the PaintManager similar setting in Caretaker Kit.
+msgctxt "ui.caretakerkit.short.similar"
+msgid "Include other colors when depositing similar items."
+msgstr "Ta med andra färger när liknande föremål läggs i förvar."
+
+#. Inline summary of the PaintManager deposit setting in Caretaker Kit.
+msgctxt "ui.caretakerkit.short.deposit"
+msgid "Add a paint-only action to an open storage box."
+msgstr "Lägg till ett kommando i öppna lådor för att bara lägga undan färg."
+
+#. Inline summary of the PaintManager developer setting in Caretaker Kit.
+msgctxt "ui.caretakerkit.short.developer"
+msgid "Show the Debug tab inside PaintManager."
+msgstr "Visa fliken Debug i PaintManager."
+
+#. Detailed help for the PaintManager opening_help setting in Caretaker Kit.
+msgctxt "ui.caretakerkit.help.lastPage"
+msgid "Select the page PaintManager displays when you next open its window."
+msgstr "Välj vilken sida PaintManager visar nästa gång du öppnar fönstret."

@@ -4,7 +4,7 @@
 
 Open the window with **Ctrl+Alt+F10** while on foot, or choose **Open PaintManager** in the cockpit paint editor. Press **Escape** to close it. PaintManager reads the backpack and loaded Small, Medium and Large player storage boxes within range of the selected ship. The default radius is **35 m** and can be raised to **50 m** in **Settings**.
 
-Open PaintManager through **F1**, **Mod Settings**, or its window shortcut. The Kit form and the mod window share the same preferences. Enter a language tag shown in the form, or use the language picker in PaintManager. For the backpack target enter a whole number or `all`. Update 7 saves preferences in the current account's `PaintManager.settings.ini` beside its library. On first use, it reads the settings from the existing local library or its backup. This also works when the Kit host is absent. The original supported build continues to use its account library and save mirror. Other builds keep settings for the session. Learning, can transfers and preset application are available on both supported builds. Developer shortcuts appear in Keybindings and require developer tools to be enabled.
+Open PaintManager through **F1**, **Mod Settings**, or its window shortcut. The Kit form and the mod window share the same preferences. Choose a language in either settings window. For the backpack target enter a whole number or `all`. Update 7 saves preferences in `PaintManager.settings.ini` beside the Steam account's library. If you first change preferences before the game creates that account directory, PaintManager uses `Saved/PaintManager.<SteamID>.settings.ini` and continues using it after your first world save. On first use, it reads the settings from the existing local library or its backup. This also works when the Kit host is absent. The original supported build continues to use its account library and save mirror. Other builds keep settings for the session. Learning, can transfers and preset application are available on both supported builds. Developer shortcuts appear in Keybindings and require developer tools to be enabled.
 
 Use **Learned** for recipes your character already knows, **Can Learn** for recipes ready to learn and **Need Cans** to see which unlearned colors need more stock. Search by the name shown in the game. A learned recipe can have zero cans.
 
@@ -24,6 +24,14 @@ Learning requires four matching physical cans across eligible storage and the ba
 3. Before clicking **Apply**, leave backpack space for removed cans. PaintManager uses backpack paint first and looks for missing colors in eligible ship boxes. A color swap returns the old can to your backpack before equipping the replacement. If the replacement cannot be completed, read the result and inspect the zone and backpack.
 
 Your account library stores presets and preferences locally. An ordinary game save persists the staged copy for the loaded save. Use the game's usual save action when you want to keep the session's changes.
+
+## Caretaker Kit settings
+
+If account settings are waiting for a response, **Stop waiting** pauses account lookups and preference reads until you choose **Retry**. You can close Mod Settings and return to the paused group during the same game session.
+
+On Update 7, open **Mod Settings → PaintManager** in the title menu to edit the active Steam account’s preferences before loading a save. The in-game window uses the same values. Opening the paint collection and working with ship storage require a loaded game. The language buttons preview the translated controls. **OK** applies the edits and **Revert** clears them. The ship radius slider offers **35, 40, 45 and 50 m**. An older saved radius stays in effect until you choose a new one. Hover over the information icon for details or the reset arrow to see the default. To see the developer settings, enable the global **Debug** filter.
+
+From the pause menu, **Open PaintManager** continues the game and then opens the paint window. If you have edited settings, you can apply or discard them before opening the window.
 
 ## Language
 

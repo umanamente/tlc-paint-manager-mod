@@ -63,7 +63,7 @@ class KitSettingsTests(unittest.TestCase):
             local sdk=require("paintmanager.vendor.CaretakerKitClient")
             local connect=sdk.connect
             local language="en"
-            local registrations=0
+            local registrations, definitions=0,0
             Key={F10=121}; ModifierKey={CONTROL=1,ALT=3}
             function RegisterKeyBind() registrations=registrations+1 end
             function LoopInGameThreadWithDelay() return 1 end
@@ -71,6 +71,7 @@ class KitSettingsTests(unittest.TestCase):
                 local mod=assert(connect(info))
                 local define=mod.settings.define
                 mod.settings.define=function(id,spec)
+                    definitions=definitions+1
                     label=spec.fields[1].label
                     return define(id,spec)
                 end
@@ -83,12 +84,65 @@ class KitSettingsTests(unittest.TestCase):
                 toggle=function() end, openSettings=function() end,
                 publish=function(values) snapshot=values end,
             })
-            assert(integration.apply({showNames=true}))
+            assert(integration.apply({showNames=true,uiLanguage="ru"}))
             language="ru"
             integration.refresh()
-            assert(label=="ru ui.settings.names" and snapshot.showNames and registrations==1)
+            assert(label.resolve()==require("paintmanager.i18n").text_for("ru","ui.settings.names"))
+            assert(snapshot.showNames and registrations==1 and definitions==1)
             integration:disconnect()
         """)
+
+    def test_first_menu_edit_survives_creation_of_the_first_save_directory(self):
+        account = self.root / "SaveGames" / "76500000000000001"
+        early = self.root / "PaintManager.76500000000000001.settings.ini"
+        self.lua.globals().library = (account / "PaintManager.library.json").as_posix()
+        self.lua.globals().early = early.as_posix()
+        self.lua.execute("""
+            function reopen()
+                store=require("paintmanager.kit_account_settings").new(fields,function()
+                    return library,early,has_directory==true
+                end)
+                repeat store.step() until not store.loading()
+            end
+            reopen()
+            local v,s=store.read()
+            assert(v and not next(v))
+            assert(store.apply({shipRadiusMeters=50},s))
+        """)
+        self.assertFalse(account.exists())
+        self.assertTrue(early.is_file())
+        account.mkdir(parents=True)
+        self.lua.execute("""
+            has_directory=true
+            reopen()
+            local v,s=store.read()
+            assert(v.shipRadiusMeters==50)
+            assert(store.apply({shipRadiusMeters=45},s))
+        """)
+        self.assertFalse((account / "PaintManager.settings.ini").exists())
+        self.assertIn("shipRadiusMeters=45", early.read_text())
+        early.unlink()
+        self.lua.execute("reopen(); assert(store.read().shipRadiusMeters==50)")
+
+    def test_switching_accounts_rejects_old_edits_even_with_identical_settings(self):
+        first = self.root / "PaintManager.settings.ini"
+        second = self.root / "other" / first.name
+        second.parent.mkdir()
+        for ini in (first, second):
+            ini.write_text("formatVersion=1\nshowNames=true\n", encoding="utf-8")
+        self.lua.globals().other = (second.parent / "PaintManager.library.json").as_posix()
+        self.lua.execute("""
+            reset()
+            local _, old = store.read()
+            library = other
+            local ok, reason = store.apply({showNames=false}, old)
+            assert(not ok and reason=="settings_conflict")
+            local values, current = store.read()
+            assert(values.showNames and old ~= current)
+            assert(store.apply({showNames=false}, current))
+        """)
+        self.assertIn("showNames=true", first.read_text())
+        self.assertIn("showNames=false", second.read_text())
 
     def test_future_settings_file_is_preserved(self):
         ini = self.root / "PaintManager.settings.ini"

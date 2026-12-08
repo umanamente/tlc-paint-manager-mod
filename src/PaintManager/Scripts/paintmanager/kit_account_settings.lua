@@ -6,10 +6,19 @@ local Library = require("paintmanager.local_library")
 local Format = require("paintmanager.kit_preferences")
 local M = {}
 
+-- An unreadable existing file must still report a read error through the codec.
+local function may_exist(path)
+    local file, _, code = io.open(path, "rb")
+    if not file then return code ~= 2 end
+    file:close()
+    return true
+end
+
 function M.new(fields, resolve)
     local mapping = {formatVersion = {type = "number"}}
     for _, field in ipairs(fields) do
-        mapping[field.id] = {type = field.type == "enum" and "string" or field.type}
+        local kind = field.valueType or field.type
+        mapping[field.id] = {type = kind == "enum" and "string" or kind == "integer" and "number" or kind}
     end
     local ini = assert(Ini.codec(mapping))
     local codec = {
@@ -27,22 +36,33 @@ function M.new(fields, resolve)
             return ini.encode(patch, document, values)
         end,
     }
-    local path, file, import, failure
+    local path, settings_path, file, import, failure
     local store = {}
 
     local function refreshScope()
-        local current = resolve()
-        if current ~= path then
+        local current, early, has_directory = resolve()
+        local target
+        if current then
+            target = assert(current:match("^(.*[/\\\\])PaintManager%.library%.json$"), "Unexpected PaintManager library path")
+                .. "PaintManager.settings.ini"
+            -- Keep a profile first configured at the title on its original file,
+            -- including recovery from its backup after the game creates SaveGames.
+            if early and (not has_directory or may_exist(early) or may_exist(early .. ".bak")) then target = early end
+        end
+        if current ~= path or target ~= settings_path then
             if import then import:cancel("Account changed") end
-            path, file, import, failure = current, nil, nil, nil
+            path, settings_path, file, import, failure = current, target, nil, nil, nil
             if path then
-                local settingsPath, matches = path:gsub("PaintManager%.library%.json$", "PaintManager.settings.ini")
-                assert(matches == 1, "Unexpected PaintManager library path")
-                file = assert(Client.settingsFile(settingsPath, codec))
+                file = assert(Client.settingsFile(settings_path, codec))
                 local existing, stamp = file.read()
                 if existing and stamp == "" then import = Library.begin_load(path) end
             end
         end
+    end
+
+    function store.suspend()
+        if import then import:cancel("Settings polling paused") end
+        path, settings_path, file, import, failure = nil, nil, nil, nil, nil
     end
 
     function store.step(budget)
@@ -59,7 +79,9 @@ function M.new(fields, resolve)
             local key = field.id == "shipRadiusMeters" and "shipRadiusCm" or field.id
             values[key] = document.sections.settings.data[key]
         end
-        if resolve() ~= path then refreshScope(); return end
+        local imported_file = file
+        refreshScope()
+        if file ~= imported_file then return end
         local ok, reason = file.apply(Format.toKit(values), "")
         if not ok and reason ~= "settings_conflict" then failure = reason end
     end
@@ -71,7 +93,7 @@ function M.new(fields, resolve)
         if not values then return nil, stamp end
         local valid, reason = Format.fromKit(values)
         if not valid then return nil, reason end
-        return values, path .. "|" .. stamp
+        return values, settings_path .. "|" .. stamp
     end
     function store.apply(changes, expected)
         refreshScope()
@@ -80,7 +102,7 @@ function M.new(fields, resolve)
         if stamp ~= expected then return nil, "settings_conflict" end
         local valid, reason = Format.fromKit(changes)
         if not valid then return nil, reason end
-        return file.apply(changes, stamp:sub(#path + 2))
+        return file.apply(changes, stamp:sub(#settings_path + 2))
     end
     function store.loading() return import ~= nil end
     return store

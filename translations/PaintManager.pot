@@ -31,7 +31,7 @@ msgid "PaintManager language"
 msgstr ""
 
 #. Default option in the language selector. Use the language of the game's interface when available and otherwise show English.
-#: src/PaintManager/Scripts/paintmanager/locales/en_ui.lua:13 src/PaintManager/Scripts/paintmanager/ui.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_ui.lua:13 src/PaintManager/Scripts/paintmanager/caretakerkit.lua src/PaintManager/Scripts/paintmanager/kit_preferences.lua src/PaintManager/Scripts/paintmanager/ui.lua
 msgctxt "ui.settings.language_auto"
 msgid "Follow game language"
 msgstr ""
@@ -324,7 +324,7 @@ msgid "Apply"
 msgstr ""
 
 #. Validation error for the custom backpack target. {maximum} is the largest permitted number of cans of one color.
-#: src/PaintManager/Scripts/paintmanager/locales/en_ui.lua:142 src/PaintManager/Scripts/paintmanager/ui.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_ui.lua:142 src/PaintManager/Scripts/paintmanager/kit_preferences.lua src/PaintManager/Scripts/paintmanager/ui.lua
 #, python-brace-format
 msgctxt "ui.settings.invalid_backpack_target"
 msgid "Enter a whole number from 1 to {maximum}."
@@ -1769,4 +1769,70 @@ msgstr ""
 #: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:272 src/PaintManager/Scripts/main.lua
 msgctxt "ui.caretakerkit.jmap"
 msgid "Export JMAP"
+msgstr ""
+
+#. Inline summary of the PaintManager names setting in Caretaker Kit.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:274
+msgctxt "ui.caretakerkit.short.names"
+msgid "Show names under the paint swatches."
+msgstr ""
+
+#. Inline summary of the PaintManager language setting in Caretaker Kit.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:276
+msgctxt "ui.caretakerkit.short.language"
+msgid "Language of the mod interface and help."
+msgstr ""
+
+#. Inline summary of the PaintManager density setting in Caretaker Kit.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:278
+msgctxt "ui.caretakerkit.short.density"
+msgid "Choose how many colors fit on a row."
+msgstr ""
+
+#. Inline summary of the PaintManager sort setting in Caretaker Kit.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:280
+msgctxt "ui.caretakerkit.short.sort"
+msgid "Favorites stay at the top of each list."
+msgstr ""
+
+#. Inline summary of the PaintManager lastPage setting in Caretaker Kit.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:282
+msgctxt "ui.caretakerkit.short.lastPage"
+msgid "Choose the first tab to display."
+msgstr ""
+
+#. Inline summary of the PaintManager ship_radius setting in Caretaker Kit.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:284
+msgctxt "ui.caretakerkit.short.ship_radius"
+msgid "Sets the reach of ship storage and the player connection."
+msgstr ""
+
+#. Inline summary of the PaintManager quantity setting in Caretaker Kit.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:286
+msgctxt "ui.caretakerkit.short.quantity"
+msgid "Backpack target for a single paint color."
+msgstr ""
+
+#. Inline summary of the PaintManager similar setting in Caretaker Kit.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:288
+msgctxt "ui.caretakerkit.short.similar"
+msgid "Include other colors when depositing similar items."
+msgstr ""
+
+#. Inline summary of the PaintManager deposit setting in Caretaker Kit.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:290
+msgctxt "ui.caretakerkit.short.deposit"
+msgid "Add a paint-only action to an open storage box."
+msgstr ""
+
+#. Inline summary of the PaintManager developer setting in Caretaker Kit.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:292
+msgctxt "ui.caretakerkit.short.developer"
+msgid "Show the Debug tab inside PaintManager."
+msgstr ""
+
+#. Detailed help for the PaintManager opening_help setting in Caretaker Kit.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:294 src/PaintManager/Scripts/paintmanager/kit_preferences.lua
+msgctxt "ui.caretakerkit.help.lastPage"
+msgid "Select the page PaintManager displays when you next open its window."
 msgstr ""

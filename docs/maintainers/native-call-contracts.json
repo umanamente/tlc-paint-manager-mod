@@ -24,6 +24,59 @@
     "ToString"
   ],
   "reflectedMethods": {
+    "DirectoryExists": [
+      {
+        "path": "/Script/Engine.BlueprintPathsLibrary:DirectoryExists",
+        "size": 24,
+        "properties": [
+          {
+            "name": "InPath",
+            "offset": 0,
+            "size": 16,
+            "flags": "CPF_Parm | CPF_ZeroConstructor | CPF_HasGetValueTypeHash | CPF_NativeAccessSpecifierPublic",
+            "type": "StrProperty"
+          },
+          {
+            "name": "ReturnValue",
+            "offset": 16,
+            "size": 1,
+            "flags": "CPF_Parm | CPF_OutParm | CPF_ZeroConstructor | CPF_ReturnParm | CPF_IsPlainOldData | CPF_NoDestructor | CPF_HasGetValueTypeHash | CPF_NativeAccessSpecifierPublic",
+            "type": "BoolProperty"
+          }
+        ]
+      }
+    ],
+    "GetProjectSavedDirectory": [
+      {
+        "path": "/Script/Engine.KismetSystemLibrary:GetProjectSavedDirectory",
+        "size": 16,
+        "properties": [
+          {
+            "name": "ReturnValue",
+            "offset": 0,
+            "size": 16,
+            "flags": "CPF_Parm | CPF_OutParm | CPF_ZeroConstructor | CPF_ReturnParm | CPF_HasGetValueTypeHash | CPF_NativeAccessSpecifierPublic",
+            "type": "StrProperty"
+          }
+        ]
+      }
+    ],
+    "GetPrimaryPlayer": [
+      {
+        "path": "/Script/Voyage.VoyageGameInstance:GetPrimaryPlayer",
+        "size": 8,
+        "properties": [
+          {
+            "name": "ReturnValue",
+            "offset": 0,
+            "size": 8,
+            "flags": "CPF_Parm | CPF_OutParm | CPF_ZeroConstructor | CPF_ReturnParm | CPF_NoDestructor | CPF_HasGetValueTypeHash | CPF_NativeAccessSpecifierPublic",
+            "type": "ObjectProperty",
+            "property_class": "/Script/Engine.LocalPlayer"
+          }
+        ]
+      }
+    ],
     "GetOwningPlayer": [
       {
         "path": "/Script/UMG.Widget:GetOwningPlayer",

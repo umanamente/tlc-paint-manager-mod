@@ -106,6 +106,9 @@ function M.language_name(code)
 end
 function M.text(key, values) return catalogs[M.language].text(key, values) end
 
+-- Read a translation for a settings preview without changing the game or mod interface.
+function M.text_for(code, key, values) return catalog(code).text(key, values) end
+
 -- Return a copy so validation tooling cannot mutate the runtime fallback.
 function M.english_catalog()
     local result = {}

@@ -1,4 +1,4 @@
--- CaretakerKitClient 0.11.1
+-- CaretakerKitClient 0.13.0
 -- SPDX-License-Identifier: MIT
 --
 -- Caretaker Kit SDK client for UE4SS mods in The Last Caretaker.
@@ -9,14 +9,16 @@
 -- host. Local actions, default shortcuts and local settings also work in standalone mode.
 -- GitHub: <GITHUB_URL>
 
-local CLIENT_VERSION = "0.11.1"
+local CLIENT_VERSION = "0.13.0"
 
 local PREFIX = "CaretakerKit/1/"
 local PROTOCOLS = "1"
 local ASYNC_SETTINGS = "settings.1.async"
 local SCOPED_SETTINGS = "settings.1.scoped"
+local FIELD_SETTINGS = "settings.2.fields"
+local PAUSE_SETTINGS = "settings.2.pausePolling"
 local FEATURES = "actions.1.register,bindings.1.route,ui.1.registerPage,ui.1.providerValues,ui.1.rowImages,ui.1.modIcons,quickMenu.1.offer,quickMenu.1.appearance,settings.1.define,"
-    .. ASYNC_SETTINGS .. "," .. SCOPED_SETTINGS
+    .. ASYNC_SETTINGS .. "," .. SCOPED_SETTINGS .. "," .. FIELD_SETTINGS .. "," .. PAUSE_SETTINGS
 local CONTROLLER_KEYS = "bindings.1.controllerKeys"
 local MAX_RECORD = 32768
 local MAX_ACTIONS = 24
@@ -40,7 +42,7 @@ end
 
 -- Extract a display string or a table's fallback text. Return nil for invalid UTF-8, controls or size.
 local function label(value)
-    if type(value) == "table" then value = value.fallback end
+    if type(value) == "table" then value = value.resolve and value:resolve() or value.fallback end
     if type(value) ~= "string" or #value == 0 or #value > 160 or not utf8.len(value) then return end
     -- Windows character classes operate on individual bytes, including UTF-8 continuation bytes.
     for _, cp in utf8.codes(value) do if cp < 32 or (cp >= 127 and cp <= 159) then return end end
@@ -192,12 +194,37 @@ local function valueText(value)
 end
 
 -- Check a string setting for the UTF-8, length and control-character limits before storing it.
-local function preferenceText(value)
-    return type(value) == "string" and #value <= 192 and not value:find("%c") and utf8.len(value) ~= nil
+local function preferenceText(value, limit, multiline)
+    if type(value) ~= "string" or #value > (limit or 192) or not utf8.len(value) then return false end
+    for _, cp in utf8.codes(value) do
+        if cp < 32 and not (multiline and (cp == 9 or cp == 10 or cp == 13))
+            or cp >= 127 and cp <= 159 then return false end
+    end
+    return true
 end
 
 -- Validate a Lua value against a normalized field, including its enum choices or numeric bounds and step.
 local function valueAllowed(field, value)
+    if field.multiple then
+        if type(value) ~= "string" or #value > MAX_RECORD then return false end
+        local last, bytes = 0, 0
+        for id in value:gmatch("[^,]+") do
+            local index = field.order[id]
+            if not index or index <= last then return false end
+            bytes = bytes + #id + (last > 0 and 1 or 0)
+            last = index
+        end
+        return bytes == #value
+    end
+    if field.optionIds and not field.optionIds[value] then return false end
+    if field.integer and not math.tointeger(value) then return false end
+    if field.widget == "color" and not color(value) then return false end
+    if field.widget == "quantity" then
+        return value == "all" or type(value) == "string" and value:match("^[1-9]%d*$") and tonumber(value) <= 2147483647
+    end
+    if field.widget == "textarea" then
+        return preferenceText(value, 192, true)
+    end
     if field.type == "boolean" then return type(value) == "boolean" end
     if field.type == "string" then return preferenceText(value) end
     if field.type == "enum" then return type(value) == "string" and field.optionIds[value] == true end
@@ -205,6 +232,51 @@ local function valueAllowed(field, value)
     if not field.step then return true end
     local steps = (value - (field.min or 0)) / field.step
     return finite(steps) and math.abs(steps - math.floor(steps + 0.5)) <= 1e-7
+end
+
+local function selection(field, values)
+    if type(values) ~= "table" then return end
+    local seen, ordered = {}, {}
+    for _, id in ipairs(values) do
+        if not field.optionIds[id] or seen[id] then return end
+        seen[id] = true
+    end
+    for _, option in ipairs(field.options) do
+        if seen[option.id] then ordered[#ordered+1] = option.id end
+    end
+    if #ordered == #values then return table.concat(ordered, ",") end
+end
+
+local function publicValue(field, value)
+    if not field.multiple then return value end
+    local result = {}
+    for id in value:gmatch("[^,]+") do result[#result+1] = id end
+    return result
+end
+
+local function storedAllowed(field, value)
+    if valueAllowed(field, value) then return true end
+    if field.acceptStored and type(value) == field.type then
+        local ok, accept = pcall(field.acceptStored, value)
+        return ok and accept == true
+    end
+    return false
+end
+
+local function description(value)
+    if type(value) == "table" then value = value.resolve and value:resolve() or value.fallback end
+    if preferenceText(value, 8192, true) then return value end
+end
+
+local function tagsText(tags)
+    if tags == nil then return "" end
+    if type(tags) ~= "table" then return end
+    local result = {}
+    for _, tag in ipairs(tags) do
+        if not identifier(tag) then return end
+        result[#result+1] = tag:lower()
+    end
+    return table.concat(result, ",")
 end
 
 -- Quote a Lua string for inclusion as a JSON key or scalar value.
@@ -433,7 +505,7 @@ local function withImport(backend, fields, importer)
         if ok and imported == nil and reason == "missing" then return values, stamp end
         if not ok or type(imported) ~= "table" then return nil, "settings_import_failed" end
         for id, value in pairs(imported) do
-            if not fields[id] or not valueAllowed(fields[id], value) then return nil, "settings_import_invalid" end
+            if not fields[id] or not storedAllowed(fields[id], value) then return nil, "settings_import_invalid" end
         end
         local saved, failure = backend.apply(imported, stamp)
         if not saved and failure ~= "settings_conflict" then return nil, failure end
@@ -455,7 +527,8 @@ end
 -- Validate defaults and select storage before registration.
 function Preferences.define(modId, id, spec)
     if not identifier(id) or type(spec) ~= "table" or not label(spec.label) or type(spec.fields) ~= "table"
-        or #spec.fields == 0 or #spec.fields > MAX_PREFERENCE_FIELDS then return nil, "invalid_settings_schema" end
+        or #spec.fields == 0 or #spec.fields > MAX_PREFERENCE_FIELDS
+        or spec.validate ~= nil and type(spec.validate) ~= "function" then return nil, "invalid_settings_schema" end
     local schemaVersion = spec.schemaVersion or 1
     if math.type(schemaVersion) ~= "integer" or schemaVersion < 1 then return nil, "invalid_settings_schema" end
     local storage = spec.storage
@@ -489,30 +562,63 @@ function Preferences.define(modId, id, spec)
     for index, specField in ipairs(spec.fields) do
         if type(specField) ~= "table" or not identifier(specField.id) or specField.id == "schemaVersion"
             or byId[specField.id] or not label(specField.label) then return nil, "invalid_settings_field" end
-        local field = { id = specField.id, label = label(specField.label), type = specField.type, default = specField.default,
+        local domain, ui = specField.domain or {}, specField.ui or {}
+        if type(domain) ~= "table" or type(ui) ~= "table" then return nil, "invalid_settings_field" end
+        local kind = specField.valueType or specField.type
+        local field = { id = specField.id, label = label(specField.label), type = kind == "integer" and "number" or kind, default = specField.default,
+            integer = kind == "integer", widget = ui.widget, spec = specField, tags = tagsText(specField.tags),
+            validate = specField.validate, acceptStored = specField.acceptStored, multiple = specField.multiple == true,
             restart = specField.restart == true, unit = label(specField.unit), hint = label(specField.hint),
             legacyAction = identifier(specField.legacyAction) and specField.legacyAction or nil }
+        if not field.tags or field.validate and type(field.validate) ~= "function"
+            or field.acceptStored and type(field.acceptStored) ~= "function"
+            or domain.kind and domain.kind ~= "choices" and domain.kind ~= "range" and domain.kind ~= "free" then
+            return nil, "invalid_settings_field"
+        end
         if field.type == "number" then
-            field.min, field.max, field.step = specField.min, specField.max, specField.step
+            field.min, field.max, field.step = domain.min or specField.min, domain.max or specField.max, domain.step or specField.step
             if (field.min ~= nil and not finite(field.min)) or (field.max ~= nil and not finite(field.max))
                 or (field.min and field.max and field.min > field.max)
                 or (field.step ~= nil and (not finite(field.step) or field.step <= 0)) then
                 return nil, "invalid_settings_field"
             end
-        elseif field.type == "enum" then
-            local choices = specField.options
-            if type(choices) ~= "table" or #choices < 1 or #choices > 12 then return nil, "invalid_settings_field" end
+        elseif field.type ~= "enum" and field.type ~= "boolean" and field.type ~= "string" then
+            return nil, "invalid_settings_field"
+        end
+        if domain.kind == "range" and field.type ~= "number" then return nil, "invalid_settings_field" end
+        if kind == "enum" or domain.kind == "choices" then
+            local choices = domain.values or specField.options
+            if type(choices) ~= "table" or #choices < 1 then return nil, "invalid_settings_field" end
             field.options, field.optionIds = {}, {}
             for _, option in ipairs(choices) do
-                if type(option) ~= "table" or not identifier(option.id) or not label(option.label) or field.optionIds[option.id] then
+                local item = type(option) == "table" and option or {value=option}
+                local value = item.value
+                if value == nil then value = item.id end
+                local id = valueText(value)
+                local valid = field.type == "number" and finite(value) and (not field.integer or math.tointeger(value))
+                    or field.type == "boolean" and type(value) == "boolean"
+                    or (field.type == "enum" or field.type == "string") and identifier(value)
+                if not valid or not label(item.label or id) or field.optionIds[value] then
                     return nil, "invalid_settings_field"
                 end
-                field.options[#field.options + 1] = { id = option.id, label = label(option.label) }
-                field.optionIds[option.id] = true
+                field.options[#field.options + 1] = { id = id, label = item.label or id }
+                field.optionIds[value] = true
             end
             if #field.options ~= #choices then return nil, "invalid_settings_field" end
-        elseif field.type ~= "boolean" and field.type ~= "string" then
-            return nil, "invalid_settings_field"
+        end
+        if field.multiple then
+            if field.type ~= "string" or not field.options then return nil, "invalid_settings_field" end
+            field.order = {}
+            for index, option in ipairs(field.options) do field.order[option.id] = index end
+            field.default = selection(field, field.default)
+        end
+        if field.widget then
+            local supported = {slider = field.type == "number" and (field.options or field.min and field.max),
+                segments = field.options, select = field.options, checkboxes = field.multiple,
+                input = not field.options and field.type ~= "boolean", toggle = field.type == "boolean" and not field.options,
+                color = field.type == "string" and not field.options,
+                textarea = field.type == "string" and not field.options, quantity = field.type == "string" and not field.options}
+            if not supported[field.widget] or field.multiple and field.widget ~= "checkboxes" then return nil, "invalid_settings_widget" end
         end
         if not valueAllowed(field, field.default) then return nil, "invalid_settings_default" end
         fields[index], byId[field.id] = field, field
@@ -525,7 +631,7 @@ function Preferences.define(modId, id, spec)
     if spec.async and not scoped and type(storage) ~= "table" then return nil, "invalid_settings_storage" end
     return { fields = fields, byId = byId, label = label(spec.label), backend = backend, async = scoped or spec.async == true,
         scope = spec.scope, storage = scoped and storage or nil, codec = scoped and jsonCodec(schemaVersion) or nil,
-        external = type(storage) == "table", revision = 0, values = {}, callbacks = {} }
+        external = type(storage) == "table", revision = 0, values = {}, callbacks = {}, validate = spec.validate, title = spec.label }
 end
 
 -- Read the backend, fill defaults and validate the group.
@@ -533,16 +639,19 @@ end
 -- Returns a readiness boolean and the current status.
 function Preferences.refresh(group)
     local ok, loaded, stamp, persistence
-    if group.backend then ok, loaded, stamp, persistence = pcall(group.backend.read) end
+    if group.backend and not group.pollingPaused then ok, loaded, stamp, persistence = pcall(group.backend.read) end
     local values, status = {}, "ready"
-    if not ok or type(loaded) ~= "table" then
+    if group.pollingPaused then
+        status = "settings_polling_paused"
+    elseif not ok or type(loaded) ~= "table" then
         status = not group.backend and "settings_storage_unavailable"
-            or (ok and label(stamp) or "settings_read_failed")
+            or (ok and label(stamp) or "settings_provider_error")
+        if status == "settings_polling_paused" then status = "settings_provider_error" end
     else
         for _, field in ipairs(group.fields) do
             local value = loaded[field.id]
             if value == nil then value = field.default end
-            if not valueAllowed(field, value) then status = "settings_invalid_value"; break end
+            if not storedAllowed(field, value) then status = "settings_invalid_value"; break end
             values[field.id] = value
         end
     end
@@ -572,8 +681,31 @@ local function preferenceChanges(group, changes, expected)
     local delta = {}
     for id, value in pairs(changes) do
         local field = group.byId[id]
-        if not field or not valueAllowed(field, value) then return nil, "settings_invalid_value" end
-        if group.values[id] ~= value then delta[id] = value end
+        if not field then return nil, "settings_invalid_value" end
+        if field.multiple and type(value) == "table" then value = selection(field, value) end
+        if group.values[id] ~= value then
+            if not valueAllowed(field, value) then return nil, "settings_invalid_value" end
+            delta[id] = value
+        end
+    end
+    if next(delta) then
+        local proposed = {}
+        for id, field in pairs(group.byId) do
+            local v = delta[id]
+            if v == nil then v = group.values[id] end
+            proposed[id] = publicValue(field, v)
+        end
+        for id in pairs(delta) do
+            local validate = group.byId[id].validate
+            if validate then
+                local ok, reason = validate(proposed[id], proposed)
+                if ok ~= true then return nil, label(reason) or "settings_invalid_value" end
+            end
+        end
+        if group.validate then
+            local ok, reason = group.validate(proposed)
+            if ok ~= true then return nil, label(reason) or "settings_invalid_value" end
+        end
     end
     return delta
 end
@@ -631,17 +763,41 @@ end
 
 -- Build the host's settings description from a group,
 -- with ordered fields, current revision and available values.
-function Preferences.packet(group)
-    local packet = { label = group.label, status = group.status, revision = group.revision, gen = group.gen,
-        async = group.async and "1" or nil, scope = group.scope, storage = group.storage, persistence = group.persistence }
+function Preferences.packet(group, expanded, emit, compact)
+    local packet = { label = label(group.title), status = group.status, revision = group.revision, gen = group.gen,
+        async = group.async and "1" or nil, scope = group.scope, storage = group.storage, persistence = group.persistence,
+        textRevision = tostring(group.textRevision or 0) }
     for index, field in ipairs(group.fields) do
-        local options = {}
-        for position, option in ipairs(field.options or {}) do options[tostring(position)] = encode(option) end
-        packet[tostring(index)] = encode({ id = field.id, label = field.label, type = field.type,
+        local choices, inline = field.options or {}, {}
+        local help = expanded and description(field.spec.description)
+        local count = expanded and (#choices > 0 or help) and math.max(1, math.ceil(#choices / 48)) or 0
+        if count > 0 and emit then
+            for page = 1, count do
+                local part = { gen = group.gen, textRevision = packet.textRevision, help = page == 1 and help or nil }
+                for i = (page-1)*48 + 1, math.min(page*48, #choices) do
+                    local option = choices[i]
+                    part[tostring(i-(page-1)*48)] = encode({id=option.id, label=label(option.label) or option.id})
+                end
+                if not emit(field.id, page, part) then return end
+            end
+        elseif not compact and count == 0 and #choices <= 12 then
+            for i, option in ipairs(choices) do
+                inline[tostring(i)] = encode({id=option.id,label=label(option.label) or option.id})
+            end
+        end
+        local wireType = field.type
+        if not expanded and wireType == "enum" and (compact or #choices > 12) then wireType = "string" end
+        local record = encode({ id = field.id, label = label(field.spec.label) or field.label, type = wireType,
             default = valueText(field.default), value = group.status == "ready" and valueText(group.values[field.id]) or nil,
             min = field.min and valueText(field.min), max = field.max and valueText(field.max), step = field.step and valueText(field.step),
-            unit = field.unit, hint = field.hint, legacyAction = field.legacyAction,
-            restart = field.restart and "1" or nil, options = next(options) and encode(options) or nil })
+            unit = label(field.spec.unit), hint = label(field.spec.shortDescription or field.spec.hint), legacyAction = field.legacyAction,
+            widget = expanded and field.widget or nil, tags = expanded and field.tags or nil,
+            language = expanded and group.languageField == field.id and "1" or nil,
+            integer = expanded and field.integer and "1" or nil, multiple = expanded and field.multiple and "1" or nil,
+            parts = count > 0 and count or nil, optionCount = count > 0 and #choices or nil,
+            restart = field.restart and "1" or nil, options = next(inline) and encode(inline) or nil })
+        if not record then return end
+        packet[tostring(index)] = record
     end
     return packet
 end
@@ -907,15 +1063,18 @@ function Entry.syncViewport(state, open)
 end
 
 -- Check the game's current language when choosing a menu caption. A missing language API selects English.
-function Entry.russian()
+function Entry.gameLanguage()
     -- Read the Unreal language tag as a Lua string inside the protected call used during early startup.
     local ok, language = pcall(function()
         local api = StaticFindObject("/Script/Engine.Default__KismetInternationalizationLibrary")
         local tag = api:GetCurrentLanguage()
         return type(tag) == "string" and tag or tag:ToString()
     end)
-    if not ok or type(language) ~= "string" then return false end
-    local tag = language:lower():match("^[a-z]+")
+    return ok and type(language) == "string" and language or nil
+end
+
+function Entry.russian()
+    local tag = (Entry.gameLanguage() or ""):lower():match("^[a-z]+")
     return tag == "ru"
 end
 
@@ -1436,7 +1595,7 @@ local function scopedBackend(state, id, group)
                 local values, reason = group.codec.decode(packet.localData)
                 if not values then return nil, reason end
                 for id, value in pairs(values) do
-                    if group.byId[id] and not valueAllowed(group.byId[id], value) then
+                    if group.byId[id] and not storedAllowed(group.byId[id], value) then
                         return nil, "settings_invalid_value"
                     end
                 end
@@ -1466,11 +1625,26 @@ local function scopedBackend(state, id, group)
     }
 end
 
--- Clear a group's published settings description if it still belongs to this owner.
-local function clearPreferences(state, groupId)
-    local key = preferenceKey(state, groupId)
+local function writePart(state, groupId, key, packet)
+    if not write(key, packet) then return false end
+    state.partKeys = state.partKeys or {}
+    local keys = state.partKeys[groupId] or {}
+    state.partKeys[groupId], keys[key] = keys, true
+    return true
+end
+
+local function clearOwned(state, key)
     local record = read(key)
     if state.owner and record and record.owner == state.owner then write(key) end
+end
+
+-- A replaced or removed group can leave more choice pages than its successor uses.
+local function clearPreferences(state, groupId)
+    clearOwned(state, preferenceKey(state,groupId))
+    if state.partKeys and state.partKeys[groupId] then
+        for key in pairs(state.partKeys[groupId]) do clearOwned(state,key) end
+        state.partKeys[groupId] = nil
+    end
 end
 
 -- Advertise this mod's declarations, requested features and lease to the target host session.
@@ -1501,7 +1675,7 @@ local function publish(state, target)
         if action.readValue then requested["ui.1.providerValues"] = true end
         if action.quick ~= nil then requested["quickMenu.1.offer"] = true end
         if action.quickStyle and next(action.quickStyle) then requested["quickMenu.1.appearance"] = true end
-        fields["a." .. id] = encode({ label = action.label, context = action.context, gen = action.gen,
+        fields["a." .. id] = encode({ label = label(action.title) or action.label, tags = action.tags ~= "" and action.tags or nil, context = action.context, gen = action.gen,
             default = binding and binding.default, show = binding and (binding.show and 1 or 0),
             showGame = binding and (binding.showGame and 1 or 0),
             canRoute = binding and 1, quick = action.quick and 1, value = action.value,
@@ -1515,7 +1689,7 @@ local function publish(state, target)
             if not write(imageKey(state, id), page.imageFields) then return end
             page.imagePublished = state.owner
         end
-        fields["p." .. id] = encode({ label = page.label, buttons = table.concat(page.buttons, ","),
+        fields["p." .. id] = encode({ label = label(page.title) or page.label, buttons = table.concat(page.buttons, ","),
             imageRevision = page.imageRevision })
     end
     for id, group in pairs(state.preferences) do
@@ -1523,10 +1697,27 @@ local function publish(state, target)
         if group.async then requested[ASYNC_SETTINGS] = true end
         if group.scope then requested[SCOPED_SETTINGS] = true end
         if not group.async or state.session == target and state.features[ASYNC_SETTINGS] then
-            if group.published ~= group.revision or group.owner ~= state.owner then
-                local packet = Preferences.packet(group)
+            local expanded = state.features[FIELD_SETTINGS] == true
+            if group.rich then requested[FIELD_SETTINGS] = true end
+            if group.published ~= group.revision or group.owner ~= state.owner or group.expanded ~= expanded then
+                local key = preferenceKey(state, id)
+                local function emit(field, page, record)
+                    record.owner = state.owner
+                    return writePart(state, id, key .. "/" .. field .. "/" .. page, record)
+                end
+                local needsParts = expanded and (group.partsOwner ~= state.owner or group.partsText ~= group.textRevision)
+                local packet = Preferences.packet(group, expanded, needsParts and emit)
+                if not packet then return end
                 packet.owner = state.owner
-                if not write(preferenceKey(state, id), packet) then return end
+                if needsParts then group.partsOwner,group.partsText = state.owner,group.textRevision end
+                group.expanded = expanded
+                if not expanded and not encode(packet) then
+                    -- The initial advertisement must fit before a modern host can negotiate paging.
+                    packet = Preferences.packet(group, false, nil, true)
+                    if not packet then return end
+                    packet.owner = state.owner
+                end
+                if not write(key, packet) then return end
                 group.published, group.owner = group.revision, state.owner
             end
             fields["s." .. id] = group.gen .. "/" .. group.revision
@@ -1598,7 +1789,7 @@ local function handleReply(state, hello, reply)
         return
     end
     local first = state.session == nil
-    if state.features[ASYNC_SETTINGS] ~= features[ASYNC_SETTINGS] then state.revision = state.revision + 1 end
+    if state.features[ASYNC_SETTINGS] ~= features[ASYNC_SETTINGS] or state.features[FIELD_SETTINGS] ~= features[FIELD_SETTINGS] then state.revision = state.revision + 1 end
     state.session, state.features, state.status = hello.session, features, "connected"
     for id, binding in pairs(state.bindings) do
         local route = features["bindings.1.route"] and decode(reply["r." .. id])
@@ -1633,6 +1824,35 @@ end
 
 -- Consume a fresh host command for this mod on the game thread.
 -- Dispatch the action or settings request and reply with its status.
+local function previewLanguage(state, group, command)
+    local loc = state.locale
+    if not state.features[FIELD_SETTINGS] or not loc or group ~= loc.bound
+        or not group or not valueAllowed(group.byId[loc.field], command.preview) then
+        return nil, "settings_unavailable"
+    end
+    local stamp = command.session .. "/" .. command.seq
+    local function emit(groupId, key, packet)
+        packet.owner, packet.preview = state.owner, stamp
+        return writePart(state, groupId, key, packet)
+    end
+    loc.previewCode = loc:resolveCode(command.preview)
+    local ok, published = pcall(function()
+        for id, current in pairs(state.preferences) do
+            local key = "preview/" .. state.id .. "/" .. id
+            local packet = Preferences.packet(current, true, function(field, page, part)
+                return emit(id, key .. "/" .. field .. "/" .. page, part)
+            end)
+            if not packet or not emit(id, key, packet) then return false end
+        end
+        local actions = {}
+        for id, action in pairs(state.actions) do actions["a." .. id] = label(action.title) or action.label end
+        return emit(loc.group, "preview-actions/" .. state.id, actions)
+    end)
+    loc.previewCode = nil
+    if ok and published then return true end
+    return nil, "settings_unavailable"
+end
+
 local function handleCommand(state)
     local command = read("command/" .. state.id)
     local seq = command and math.tointeger(command.seq)
@@ -1647,7 +1867,20 @@ local function handleCommand(state)
         if command.group and state.features["settings.1.define"] then
             local group = state.preferences[command.group]
             local revision, changes = math.tointeger(command.revision), decode(command.changes)
-            if group and group.gen == command.gen and revision and command.choice and group.scope
+            if command.refresh == "pause" and state.features[PAUSE_SETTINGS] and group and group.gen == command.gen then
+                if group.applying or group.status == "ready" or group.revision ~= revision then
+                    reason = "settings_conflict"
+                else
+                    group.pollingPaused = true
+                    Preferences.refresh(group)
+                    done = true
+                end
+            elseif command.refresh == "1" and group and group.gen == command.gen then
+                group.pollingPaused = false
+                done, reason = Preferences.refresh(group)
+            elseif command.preview and group and group.gen == command.gen and revision == group.revision then
+                done, reason = previewLanguage(state, group, command)
+            elseif group and group.gen == command.gen and revision and command.choice and group.scope
                 and (command.choice == "save" or command.choice == "local") and revision == group.revision then
                 -- Refresh the resolved group and send the deferred
                 -- replica-choice result to the originating command.
@@ -1716,6 +1949,10 @@ end
 -- Advance one mod's session on each game-thread tick,
 -- refreshing settings, registrations and leases before dispatching input.
 local function poll(state)
+    if state.locale and state.localeTick ~= os.time() then
+        state.localeTick = os.time()
+        state.locale:refresh()
+    end
     local hello = read("host")
     if not live(hello) or not math.tointeger(hello.session) then hello = nil end
     local target = hello and hello.session
@@ -1727,7 +1964,7 @@ local function poll(state)
     for _, group in pairs(state.preferences) do
         if group.scope then
             group.backend.poll()
-            Preferences.refresh(group)
+            if not group.pollingPaused then Preferences.refresh(group) end
         end
     end
     if claim(state) then
@@ -1744,7 +1981,7 @@ local function poll(state)
                 end
             end
             for _, group in pairs(state.preferences) do
-                if group.external then Preferences.refresh(group) end
+                if group.external and not group.pollingPaused then Preferences.refresh(group) end
             end
         end
         if state.published ~= state.revision or state.target ~= target or state.lastPublish ~= os.time() then
@@ -1819,7 +2056,7 @@ local function startLoop()
                 for _, group in pairs(state.preferences) do
                     if group.scope then
                         group.backend.poll()
-                        Preferences.refresh(group)
+                        if not group.pollingPaused then Preferences.refresh(group) end
                     end
                 end
             end
@@ -1881,7 +2118,7 @@ function Client.connect(options)
         if mods[id].version == options.modVersion then return mods[id].api end
         return nil, "duplicate_mod_id"
     end
-    local mod = { actions = {}, bindings = {}, ui = {}, quickMenu = {}, settings = {} }
+    local mod = { actions = {}, bindings = {}, ui = {}, quickMenu = {}, settings = {}, i18n = {} }
     local state = { id = id, version = options.modVersion, name = label(options.modName), active = true,
         api = mod, revision = 0, seq = 0,
         status = "starting", actions = {}, bindings = {}, pages = {}, presses = {}, features = {},
@@ -1890,23 +2127,122 @@ function Client.connect(options)
     local ready, reason = startLoop()
     if not ready then state.status = reason end
 
+    -- Catalogs belong to this mod. Keys remain live when the game or bound preference changes.
+    function mod.i18n.define(config)
+        if type(config) ~= "table" or type(config.catalogs) ~= "table" or not config.catalogs[config.sourceLocale]
+            or state.locale then return nil, "invalid_locale_catalog" end
+        local loc = { code = config.sourceLocale, source = config.sourceLocale, options = {} }
+        local choices, canonical = {}, {}
+        for code, catalog in pairs(config.catalogs) do
+            if not identifier(code) or code:lower() == "auto" or canonical[code:lower()]
+                or type(catalog) ~= "table" and type(catalog) ~= "function" then return nil, "invalid_locale_catalog" end
+            canonical[code:lower()] = code
+            choices[#choices+1] = code
+        end
+        table.sort(choices)
+        function loc:text(key, fallback)
+            for _, code in ipairs({ self.previewCode or self.code, canonical.en or self.source, self.source }) do
+                local catalog = config.catalogs[code]
+                local value
+                if type(catalog) == "table" then value = catalog[key]
+                elseif catalog then
+                    local ok, translated = pcall(catalog, key)
+                    if ok then value = translated end
+                end
+                if type(value) == "string" and value ~= "" then return value end
+            end
+            return fallback or key
+        end
+        function loc:key(key, fallback)
+            return {resolve = function() return self:text(key, fallback) end, fallback = fallback or key}
+        end
+        function loc:resolveCode(preference)
+            local code = config.picker ~= false and canonical[tostring(preference):lower()]
+            if not code then
+                local ok, gameTag = pcall(config.gameLanguage or Entry.gameLanguage)
+                local tag = ok and type(gameTag) == "string" and gameTag:lower():gsub("_","-") or ""
+                while tag ~= "" and not code do
+                    code = canonical[tag] or config.aliases and config.aliases[tag]
+                    if not config.catalogs[code] then code = nil end
+                    tag = tag:match("^(.*)%-[^-]+$") or ""
+                end
+            end
+            return code or canonical.en or self.source
+        end
+        function loc:refresh()
+            local preference = self.bound and self.bound.values[self.field] or "auto"
+            local code = self:resolveCode(preference)
+            if self.code ~= code then
+                self.code = code
+                for _, group in pairs(state.preferences) do
+                    group.published = nil
+                    group.textRevision = (group.textRevision or 0)+1
+                end
+                changed(state)
+            end
+        end
+        local picker = type(config.picker) == "table" and config.picker or {}
+        if config.picker ~= false and #choices > 1 then
+            local bind = picker.bind or "localization.language"
+            if type(bind) ~= "string" then return nil, "invalid_language_binding" end
+            loc.group, loc.field = bind:match("^([%w_%-]+)%.([%w_%-]+)$")
+            if not loc.group or not identifier(loc.group) or not identifier(loc.field) then return nil, "invalid_language_binding" end
+            loc.options[1] = {id="auto", label=picker.autoLabel or loc:key(picker.autoKey or "language.auto","Game language")}
+            for _, code in ipairs(choices) do
+                loc.options[#loc.options+1] = {id=code,label=config.names and config.names[code] or code}
+            end
+        end
+        function loc:decorate(spec)
+            if type(spec) ~= "table" or type(spec.fields) ~= "table" then return spec end
+            local copy, fields, found = {}, {}, false
+            for k,v in pairs(spec) do copy[k]=v end
+            for _, field in ipairs(spec.fields) do
+                if field.id == self.field then
+                    local bound = {}
+                    for k,v in pairs(field) do bound[k]=v end
+                    bound.type, bound.valueType, bound.domain = nil, "string", {kind="choices", values=self.options}
+                    bound.ui, bound.default = {widget=picker.widget or "select"}, "auto"
+                    field, found = bound, true
+                end
+                fields[#fields+1] = field
+            end
+            if not found then fields[#fields+1] = {id=self.field, label=picker.label or self:key("language","Language"),
+                valueType="string", domain={kind="choices",values=self.options}, ui={widget=picker.widget or "select"}, default="auto"} end
+            copy.fields = fields
+            return copy
+        end
+        state.locale = loc
+        loc:refresh()
+        if loc.group and not picker.bind then
+            local handle, err = mod.settings.define(loc.group,{label=picker.label or loc:key("language","Language"), fields={}})
+            if not handle then state.locale=nil; return nil,err end
+        end
+        return loc
+    end
+
     -- Declare a group with mod.settings.define(id, spec).
     -- Give the group a label and fields, each with an id, label, type and default.
     -- Choose storage for session, custom or save-backed data. The default is a local JSON file.
     -- Returns a settings handle or nil, reason.
     function mod.settings.define(id, spec)
         if not state.active then return nil, "disconnected" end
+        if state.locale and state.locale.group == id then spec = state.locale:decorate(spec) end
         local group, errorCode = Preferences.define(state.id, id, spec)
         if not group then return nil, errorCode end
         local count = 0
         for _ in pairs(state.preferences) do count = count + 1 end
         if count >= MAX_PREFERENCE_GROUPS and not state.preferences[id] then return nil, "settings_group_limit" end
-        local sample = encode(Preferences.packet(group))
+        for _, field in ipairs(group.fields) do
+            if field.widget or field.spec.description or field.spec.domain or field.tags ~= "" or field.options and #field.options > 12 then group.rich = true end
+        end
+        local model = Preferences.packet(group, true)
+        local sample = model and encode(model)
         if not sample or #sample > MAX_RECORD - MAX_PREFERENCE_FIELDS * 230 then return nil, "settings_schema_too_large" end
         nextGeneration = nextGeneration + 1
         group.gen = tostring(nextGeneration)
         -- Mark this mod for republication when a refresh changes the group's revision.
         group.changed = function() changed(state) end
+        if state.preferences[id] then clearPreferences(state, id) end
         state.preferences[id] = group
         -- Clear the group's shared settings record when its current handle unregisters it.
         local handle = registration(state, state.preferences, id, group, function() clearPreferences(state, id) end)
@@ -1922,13 +2258,17 @@ function Client.connect(options)
             if not field then return nil, "unknown_settings_field" end
             local value = group.values[fieldId]
             if value == nil then value = field.default end
-            return value, group.status
+            return publicValue(field, value), group.status
         end
         -- Call prefs:reload() after editing backing storage to refresh values and notify listeners.
         -- Returns readiness and status.
         function handle:reload()
             if not active() then return nil, "stale_registration" end
             return Preferences.refresh(group)
+        end
+        -- Check before fetching data on a mod-owned timer outside storage.read().
+        function handle:isPollingPaused()
+            return active() and group.pollingPaused == true
         end
         -- Apply a table of changes keyed by field ID.
         -- Pass a group revision to reject stale edits, or nil to use the current values.
@@ -1971,6 +2311,11 @@ function Client.connect(options)
             group.callbacks[#group.callbacks + 1] = callback
             return true
         end
+        if state.locale and state.locale.group == id then
+            group.languageField = state.locale.field
+            state.locale.bound = group
+            handle:onChanged(function() state.locale:refresh() end)
+        end
         Preferences.refresh(group)
         return handle
     end
@@ -1992,7 +2337,8 @@ function Client.connect(options)
         for _ in pairs(state.actions) do count = count + 1 end
         if count >= MAX_ACTIONS and not state.actions[actionIdValue] then return nil, "action_limit" end
         nextGeneration = nextGeneration + 1
-        local item = { id = actionIdValue, gen = tostring(nextGeneration), label = label(spec.label),
+        if not tagsText(spec.tags) then return nil, "invalid_action" end
+        local item = { id = actionIdValue, tags = tagsText(spec.tags), gen = tostring(nextGeneration), label = label(spec.label), title = spec.label,
             context = spec.context or "gameplay", run = spec.run, canRun = spec.canRun,
             readValue = spec.readValue, ownsInput = spec.ownsInput }
         state.actions[actionIdValue] = item
@@ -2086,7 +2432,7 @@ function Client.connect(options)
                 imageFields["a." .. action] = encode(image)
             end
         end
-        local page = { label = label(spec.label), buttons = ids }
+        local page = { label = label(spec.label), title = spec.label, buttons = ids }
         if next(imageFields) then
             page.imageRevision = state.revision + 1
             imageFields.revision = page.imageRevision

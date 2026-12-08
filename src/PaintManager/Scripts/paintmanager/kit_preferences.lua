@@ -9,24 +9,42 @@ function M.fields(t)
         for _, id in ipairs(ids) do rows[#rows + 1] = {id = id, label = t(prefix .. id)} end
         return rows
     end
-    return {
+    local names = require("paintmanager.i18n").language_name
+    local localeOptions = {}
+    for _, code in ipairs(languages.choices) do
+        localeOptions[#localeOptions+1] = {id=code, label=code == "auto" and t("ui.settings.language_auto") or names(code)}
+    end
+    local fields = {
         {id="showNames", type="boolean", default=false, label=t("ui.settings.names"), legacyAction="showNames"},
-        {id="uiLanguage", type="string", default="auto", label=t("ui.settings.language"),
-            hint=table.concat(languages.choices, ", ")},
-        {id="tileDensity", type="enum", default="comfortable", label=t("ui.settings.density"),
-            options=options("ui.settings.", {"comfortable", "compact"})},
+        {id="uiLanguage", valueType="string", default="auto", label=t("ui.settings.language"),
+            domain={kind="choices",values=localeOptions}, ui={widget="segments"}},
+        {id="tileDensity", type="enum", default="comfortable", label=t("ui.settings.density"), ui={widget="segments"},
+            options=options("ui.settings.", {"comfortable","compact"})},
         {id="sort", type="enum", default="name_asc", label=t("ui.settings.sort"),
-            options=options("ui.sort.", {"name_asc", "name_desc", "count_desc", "count_asc"})},
+            options=options("ui.sort.", {"name_asc","name_desc","count_desc","count_asc"})},
         {id="lastPage", type="enum", default="learned", label=t("ui.caretakerkit.start_page"),
-            options=options("ui.tab.", {"learned", "ready", "missing", "presets", "settings"})},
-        {id="shipRadiusMeters", type="number", default=35, min=35, max=50, step=0.01, unit="m",
-            label=t("ui.settings.ship_radius")},
-        {id="paintTransferQuantity", type="string", default=tostring(quantity.default),
-            label=t("ui.settings.backpack_target"), hint="1–2147483647 / all"},
+            options=options("ui.tab.", {"learned","ready","missing","presets","settings"})},
+        {id="shipRadiusMeters", valueType="integer", default=35, unit="meter", label=t("ui.settings.ship_radius"),
+            domain={kind="choices",values={35,40,45,50}}, ui={widget="slider"},
+            acceptStored=function(v) return v >= 35 and v <= 50 and math.abs(v*100-math.floor(v*100+0.5)) < 1e-7 end},
+        {id="paintTransferQuantity", type="string", default=tostring(quantity.default), ui={widget="quantity"},
+            label=t("ui.settings.backpack_target"), validate=function(v)
+                local count = v == "all" and v or tonumber(v)
+                if quantity.valid(count) and tostring(count) == v then return true end
+                return false,t("ui.settings.invalid_backpack_target",{maximum=quantity.maximum})
+            end},
         {id="depositSimilarAllColors", type="boolean", default=true, label=t("ui.settings.deposit_similar_all_colors")},
         {id="showDepositAllPaints", type="boolean", default=false, label=t("ui.settings.show_deposit_all_paints")},
-        {id="showDeveloperTools", type="boolean", default=false, label=t("ui.settings.developer")},
+        {id="showDeveloperTools", type="boolean", default=false, label=t("ui.settings.developer"), tags={"debug"}},
     }
+    local help = {{"names","showNames"},{"language","language"},{"density","density"},{"sort","sort"},
+        {"lastPage"},{"ship_radius","ship_radius"},{"quantity","quantity"},{"similar","depositSimilarAllColors"},
+        {"deposit","showDepositAllPaints"},{"developer","showDeveloperTools"}}
+    for i, field in ipairs(fields) do
+        field.shortDescription = t("ui.caretakerkit.short." .. help[i][1])
+        field.description = t(help[i][2] and "ui.settings.help." .. help[i][2] or "ui.caretakerkit.help.lastPage")
+    end
+    return fields
 end
 
 function M.toKit(values)

@@ -1,6 +1,6 @@
 -- UI, diagnostics and explicitly requested learning/preset workflow defaults.
 return {
-    version = "0.4.0-dev.2",
+    version = "0.4.0-dev.5",
     selected_backpack_target = require("paintmanager.transfer_quantity").default,
     reference_build = "25982825",
     -- Stock discovery and the UI connection share the ship actor position.

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0
+
+### Features
+
+* enable paint learning, transfers and presets on Update 7 ([5e22cce](https://github.com/umanamente/tlc-paint-manager-mod/commit/5e22ccebb1e8974397d7cea4b46d8da36bbd3121))
+* **settings:** edit account preferences from the title menu ([484da92](https://github.com/umanamente/tlc-paint-manager-mod/commit/484da92f4b705f46ce32d5530ab05cad170f5fe9))
+* **settings:** integrate PaintManager with Caretaker Kit ([9c5bc02](https://github.com/umanamente/tlc-paint-manager-mod/commit/9c5bc02ebedfaea34642b4dd386445893a652e44))
+
+### Bug Fixes
+
+* **settings:** use the released Caretaker Kit SDK ([13cfff4](https://github.com/umanamente/tlc-paint-manager-mod/commit/13cfff406c9ec128cefbf2ec4ea1c354fd8d52ac))
+
 ## 0.3.0
 
 ### Features

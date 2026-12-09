@@ -1,6 +1,6 @@
 # Installation, updates and removal
 
-For the shared mod menu, rebindable controls and F1 wheel, install the optional Caretaker Kit player archive in the game root. The mod ZIP includes its own SDK and license. For an update, extract the mod ZIP to the Win64 directory using the same mod manager or manual method you previously used.
+To use the shared settings menu, rebind shortcuts and open the F1 wheel on Update 7, extract the Caretaker Kit 1.0.0 player ZIP into the game root. [Caretaker Kit on Nexus Mods](https://www.nexusmods.com/thelastcaretaker/mods/491) The mod ZIP includes its own SDK and license. For an update, extract the mod ZIP to the Win64 directory using the same mod manager or manual method you previously used.
 
 ## Requirements
 

@@ -1,4 +1,4 @@
--- CaretakerKitIni 0.13.0
+-- CaretakerKitIni 1.0.0
 -- SPDX-License-Identifier: MIT
 --
 -- Optional INI codec for mods using the Caretaker Kit SDK in The Last Caretaker.
@@ -7,7 +7,7 @@
 -- Pass ini.codec(mapping) to client.settingsFile(path, codec) to handle file I/O.
 -- If your mod uses this codec, ship this file beside CaretakerKitClient.lua in your mod's
 -- private vendor directory and include the MIT license.
--- GitHub: <GITHUB_URL>
+-- Documentation: SDK/README.md and docs/developers/ in the developer archive.
 
 local Ini = {}
 local BOM = "\239\187\191"

@@ -1,4 +1,4 @@
--- CaretakerKitClient 0.13.0
+-- CaretakerKitClient 1.0.0
 -- SPDX-License-Identifier: MIT
 --
 -- Caretaker Kit SDK client for UE4SS mods in The Last Caretaker.
@@ -7,9 +7,9 @@
 -- The returned handle registers actions, shortcuts, settings and menu entries. This module
 -- runs the handlers in your mod's Lua state and exchanges descriptions with an installed Kit
 -- host. Local actions, default shortcuts and local settings also work in standalone mode.
--- GitHub: <GITHUB_URL>
+-- Documentation: SDK/README.md and docs/developers/ in the developer archive.
 
-local CLIENT_VERSION = "0.13.0"
+local CLIENT_VERSION = "1.0.0"
 
 local PREFIX = "CaretakerKit/1/"
 local PROTOCOLS = "1"
@@ -147,11 +147,10 @@ local function quickStyle(options)
 end
 
 -- Serialize a field map in key order, using length-prefixed string values.
--- Return nil if a key or record exceeds wire limits.
-local function encode(fields)
+local function encodeRecord(fields, maxBytes, maxFields)
     local keys, parts = {}, {}
     for key in pairs(fields) do
-        if #keys >= 128 or #key > 132 or not key:match("^[%w_./%-]+$") then return end
+        if #keys >= maxFields or #key > 132 or not key:match("^[%w_./%-]+$") then return end
         keys[#keys + 1] = key
     end
     table.sort(keys)
@@ -160,23 +159,34 @@ local function encode(fields)
         parts[#parts + 1] = key .. "=" .. #value .. ":" .. value
     end
     local record = table.concat(parts)
-    if #record <= MAX_RECORD then return record end
+    if #record <= maxBytes then return record end
 end
 
--- Parse one shared record into string fields.
--- Return nil for malformed lengths, duplicate keys or limit violations.
-local function decode(record)
-    if type(record) ~= "string" or #record > MAX_RECORD then return end
+local function decodeRecord(record, maxBytes, maxFields, lengthDigits)
+    if type(record) ~= "string" or #record > maxBytes then return end
     local fields, offset, count = {}, 1, 0
     while offset <= #record do
         local first, last, key, digits = record:find("([%w_./%-]+)=(%d+):", offset)
-        if first ~= offset or #key > 132 or #digits > 5 or fields[key] ~= nil or count >= 128 then return end
+        if first ~= offset or #key > 132 or #digits > lengthDigits or fields[key] ~= nil or count >= maxFields then return end
         local tail = last + tonumber(digits)
         if tail > #record then return end
         fields[key], offset, count = record:sub(last + 1, tail), tail + 1, count + 1
     end
     return fields
 end
+
+-- Disk layouts and shared messages use the same field framing with separate size limits.
+local function recordCodec(maxBytes, maxFields)
+    local lengthDigits = #tostring(maxBytes)
+    return {
+        maxBytes = maxBytes,
+        encode = function(fields) return encodeRecord(fields, maxBytes, maxFields) end,
+        decode = function(bytes) return decodeRecord(bytes, maxBytes, maxFields, lengthDigits) end,
+    }
+end
+
+local sharedRecord = recordCodec(MAX_RECORD, 128)
+local encode, decode = sharedRecord.encode, sharedRecord.decode
 
 local Preferences = {}
 local MAX_PREFERENCE_GROUPS, MAX_PREFERENCE_FIELDS = 8, 24
@@ -570,6 +580,7 @@ function Preferences.define(modId, id, spec)
             validate = specField.validate, acceptStored = specField.acceptStored, multiple = specField.multiple == true,
             restart = specField.restart == true, unit = label(specField.unit), hint = label(specField.hint),
             legacyAction = identifier(specField.legacyAction) and specField.legacyAction or nil }
+        if specField.alwaysVisible ~= nil and type(specField.alwaysVisible) ~= "boolean" then return nil, "invalid_settings_schema" end
         if not field.tags or field.validate and type(field.validate) ~= "function"
             or field.acceptStored and type(field.acceptStored) ~= "function"
             or domain.kind and domain.kind ~= "choices" and domain.kind ~= "range" and domain.kind ~= "free" then
@@ -640,6 +651,8 @@ end
 function Preferences.refresh(group)
     local ok, loaded, stamp, persistence
     if group.backend and not group.pollingPaused then ok, loaded, stamp, persistence = pcall(group.backend.read) end
+    -- Only scoped stores report persistence. File readers also return a freshly parsed codec document.
+    if not group.scope then persistence = nil end
     local values, status = {}, "ready"
     if group.pollingPaused then
         status = "settings_polling_paused"
@@ -792,6 +805,7 @@ function Preferences.packet(group, expanded, emit, compact)
             min = field.min and valueText(field.min), max = field.max and valueText(field.max), step = field.step and valueText(field.step),
             unit = label(field.spec.unit), hint = label(field.spec.shortDescription or field.spec.hint), legacyAction = field.legacyAction,
             widget = expanded and field.widget or nil, tags = expanded and field.tags or nil,
+            alwaysVisible = expanded and field.spec.alwaysVisible and "1" or nil,
             language = expanded and group.languageField == field.id and "1" or nil,
             integer = expanded and field.integer and "1" or nil, multiple = expanded and field.multiple and "1" or nil,
             parts = count > 0 and count or nil, optionCount = count > 0 and #choices or nil,
@@ -1073,6 +1087,27 @@ function Entry.gameLanguage()
     return ok and type(language) == "string" and language or nil
 end
 
+-- Unreal and platform culture tags may have different region or script subtags.
+Entry.locales = {
+    {"en","English"}, {"de","Deutsch"}, {"es-ES","Español (España)"}, {"es-419","Español (Latinoamérica)"},
+    {"fi","Suomi"}, {"fr","Français"}, {"it","Italiano"}, {"ja","日本語"}, {"pl","Polski"},
+    {"pt-BR","Português (Brasil)"}, {"ru","Русский"}, {"sv-FI","Svenska (Finland)"}, {"uk","Українська"}, {"zh-Hans","简体中文"},
+}
+local cultures = {es="es-ES", pt="pt-BR", sv="sv-FI", zh="zh-Hans", ["zh-chs"]="zh-Hans",
+    ["zh-tw"]="en", ["zh-mo"]="en", ["zh-hk"]="en", ["zh-hant"]="en", ["zh-cht"]="en"}
+for _, locale in ipairs(Entry.locales) do cultures[locale[1]:lower()] = locale[1] end
+for region in ("ar bo cl co cr cu do ec gt hn mx ni pa pe pr py sv us uy ve"):gmatch("%S+") do
+    cultures["es-" .. region] = "es-419"
+end
+function Entry.resolveLanguage(tag)
+    local code = (type(tag) == "string" and tag or ""):lower():gsub("_", "-"):gsub("^es%-latn%-", "es-")
+    while code do
+        if cultures[code] then return cultures[code] end
+        code = code:match("^(.*)%-[^-]+$")
+    end
+    return "en"
+end
+
 function Entry.russian()
     local tag = (Entry.gameLanguage() or ""):lower():match("^[a-z]+")
     return tag == "ru"
@@ -1103,6 +1138,7 @@ end
 Client._menuEntry = Entry
 -- Private implementation shared with the packaged host. Consumer mods use connect().
 Client._wire = { read = read, write = write, encode = encode, decode = decode, token = token,
+    recordCodec = recordCodec, maxBytes = MAX_RECORD,
     -- Read the host's comma-separated button IDs as a set, using the maximum size of a full action page.
     pageButtons = function(ids) return words(ids, MAX_ACTIONS * (MAX_ID_BYTES + 1) - 1) end,
     live = live, words = words, chord = chord, label = label, identifier = identifier,
@@ -1186,7 +1222,12 @@ end
 
 -- Get the install button caption in the game's current language when creating or refreshing a notice.
 local function noticeLabel()
-    return Entry.russian() and "Установить CaretakerKit" or "Install CaretakerKit"
+    local captions = {de="CaretakerKit installieren", ["es-ES"]="Instalar CaretakerKit",
+        ["es-419"]="Instalar CaretakerKit", fi="Asenna CaretakerKit", fr="Installer CaretakerKit",
+        it="Installa CaretakerKit", ja="CaretakerKit をインストール", pl="Zainstaluj CaretakerKit",
+        ["pt-BR"]="Instalar CaretakerKit", ru="Установить CaretakerKit", ["sv-FI"]="Installera CaretakerKit",
+        uk="Встановити CaretakerKit", ["zh-Hans"]="安装 CaretakerKit"}
+    return captions[Entry.resolveLanguage(Entry.gameLanguage())] or "Install CaretakerKit"
 end
 
 -- Log a notice failure when its text differs from the last one,

@@ -1,13 +1,5 @@
 # Changelog
 
-## 0.4.0-dev.2 (local candidate)
-
-Enabled recipe learning, can transfers, native paint controls and the account preset library on Update 7 (Steam build 27024100). Existing ship and character presets work across the update. Update 7 keeps its existing per-account settings file.
-
-## 0.4.0-dev.1 (local candidate)
-
-Added Caretaker Kit actions, keybindings and a shared settings form. On Update 7, PaintManager imports existing account preferences into a separate settings file and restores them after restarting the game.
-
 ## 0.3.0
 
 ### Features

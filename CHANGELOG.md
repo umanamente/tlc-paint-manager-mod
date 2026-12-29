@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1
+
+### Bug Fixes
+
+* **ui:** let players collapse the Caretaker Kit install button ([e32fcd4](https://github.com/umanamente/tlc-paint-manager-mod/commit/e32fcd4c5eed75713c5dc8460d5643837f1777bf))
+
 ## 0.4.0
 
 ### Features

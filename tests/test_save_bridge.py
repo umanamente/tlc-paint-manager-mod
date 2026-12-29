@@ -95,6 +95,31 @@ class SaveBridgeTests(unittest.TestCase):
         function api:GetSaveGameRootDirectory() return "/test/saves/" end
         ''')
 
+    def test_local_library_requires_matching_player_and_account_directory_without_carrier_access(self):
+        self.setup_title()
+        self.run_lua("""
+        controller.Player=primary;primary.PlayerController=controller
+        local find,lookup=FindFirstOf,StaticFindObject
+        function FindFirstOf(class)
+            if class=="VoyagePlayerController" then return controller end
+            return find(class)
+        end
+        function StaticFindObject(path)
+            if path=="/Script/Engine.Default__BlueprintPathsLibrary" then
+                return {DirectoryExists=function() return directoryReady end}
+            end
+            return lookup(path)
+        end
+        directoryReady=false
+        assert(bridge.local_context(token).status=="not_ready")
+        directoryReady=true
+        assert(bridge.local_context(token).accountId==user_id)
+        assert(bridge.local_context("different").status=="not_ready")
+        primary.PlayerController=pawn
+        assert(bridge.local_context(token).status=="not_ready")
+        assert(native_reads==0 and native_writes==0 and name_calls==0)
+        """)
+
     def test_primary_local_player_resolves_settings_without_a_controller_or_world(self):
         self.setup_title()
         self.run_lua('''

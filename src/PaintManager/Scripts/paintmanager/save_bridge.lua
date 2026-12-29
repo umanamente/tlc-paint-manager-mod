@@ -192,6 +192,21 @@ function M.capture_account(expected, expected_scope)
     return ok and result or { status = "not_ready", error = tostring(result) }
 end
 
+-- Local-only mode needs proof of the same active account, but never opens
+-- the HUD data carrier or implicitly treats a Pawn as a restored game save.
+function M.local_context(expected)
+    local current = M.capture_context()
+    if current.status ~= "ready" or current.contextToken ~= expected then
+        return { status = "not_ready", error = "Player context changed" }
+    end
+    local path, _, exists = M.settings_paths()
+    local bound = M.capture_account(expected, current.scopeId)
+    if not exists or not path or bound.status ~= "ready" or bound.libraryPath ~= path then
+        return { status = "not_ready", error = "Local account library unavailable" }
+    end
+    return bound
+end
+
 function M.storage_context(expected)
     local ok, result = pcall(function()
         local current = context(expected)

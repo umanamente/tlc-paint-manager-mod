@@ -1,6 +1,6 @@
 -- Explicit game-thread transfers between physical inventories. Only a completed
 -- before/after check may turn a prepared origin entry into a returnable entry.
-local supported_build = require("paintmanager.game_build").supported
+local capabilities = require("paintmanager.game_build").for_build
 local collection = require("paintmanager.collection")
 local adapter = require("paintmanager.game_adapter")
 local ship = require("paintmanager.ship_scope")
@@ -647,7 +647,7 @@ end
 function Job:_unit()
     self:_guard()
     if self.phase=="discover" then
-        assert(supported_build(self.request.gameBuild, self.config.reference_build),"Unsupported game build for inventory transfers")
+        assert(capabilities(self.request.gameBuild, self.config.reference_build).inventory,"Unsupported game build for inventory transfers")
         local ok,reason = self.request.ledger:current()
         assert(ok,reason)
         local context,bag = player(self.request.contextToken)

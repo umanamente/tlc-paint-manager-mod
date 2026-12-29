@@ -1509,12 +1509,6 @@ msgctxt "main.storage.busy"
 msgid "Wait for the current command to finish before importing configurations."
 msgstr "请等待当前操作完成后再导入预设。"
 
-#. Shown on the presets page or when importing on a game build for which persistence has not been verified.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:102 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
-msgctxt "main.storage.build"
-msgid "Saving PaintManager settings and presets requires the verified game build."
-msgstr "保存 PaintManager 的设置和预设需要使用经过验证的游戏版本。"
-
 #. Result of applying a saved paint layout. {outcome} is the operation outcome, including failures and partial changes.
 #: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:117 src/PaintManager/Scripts/main.lua
 #, python-brace-format
@@ -1632,7 +1626,7 @@ msgctxt "main.learn.window_closed"
 msgid "The window closed before recipe learning started."
 msgstr "开始学习配方前，窗口已关闭。"
 
-#. Recipe learning refusal on an unsupported build. The existing English is also reused by the preset-apply guard.
+#. Recipe learning refusal on an unsupported build.
 #: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:185 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
 msgctxt "main.learn.build_unverified"
 msgid "Recipe learning is unavailable because the installed game build is not the verified reference build."
@@ -1737,19 +1731,13 @@ msgctxt "main.settings.developer_hidden"
 msgid "Developer tools were hidden."
 msgstr "开发者工具已隐藏。"
 
-#. Confirmation when a preference applies until the game closes.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:260
-msgctxt "main.settings.session_applied"
-msgid "Applied for this session."
-msgstr "已应用于本次游戏。"
-
 #. Wheel action opening the Settings tab of the mod.
 #: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:262
 msgctxt "ui.caretakerkit.settings"
 msgid "PaintManager Settings"
 msgstr "PaintManager 设置"
 
-#. Confirmation after writing Update 7 preferences for the current Steam account.
+#. Confirmation after writing INI preferences for the current Steam account.
 #: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:264
 msgctxt "main.settings.kit_saved"
 msgid "Settings saved."
@@ -1833,3 +1821,34 @@ msgstr "在 PaintManager 中显示 Debug 标签页。"
 msgctxt "ui.caretakerkit.help.lastPage"
 msgid "Select the page PaintManager displays when you next open its window."
 msgstr "选择下次打开 PaintManager 窗口时显示的页面。"
+
+#. Persistent notice on an unverified Steam build. Keep the build number.
+#: src/PaintManager/Scripts/paintmanager/locales/en_ui.lua:722 src/PaintManager/Scripts/paintmanager/ui.lua
+#, python-brace-format
+msgctxt "ui.compatibility.limited"
+msgid "Build {build} · Limited compatibility. Some game actions are disabled until verified."
+msgstr "版本 {build} · 兼容性受限。部分操作在验证完成前已停用。"
+
+#. A preset or inventory action was requested during another operation.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:292 src/PaintManager/Scripts/main.lua
+msgctxt "main.action.busy"
+msgid "Wait for the current action to finish."
+msgstr "请等待当前操作完成。"
+
+#. Applying a layout would move paint cans on a game build that has not been checked.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:294 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
+msgctxt "main.preset.build_unverified"
+msgid "Applying presets is disabled on this unverified game build."
+msgstr "此游戏版本尚未验证，无法应用预设。"
+
+#. The player can edit a local account library without changing the game save.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:296 src/PaintManager/Scripts/main.lua
+msgctxt "main.storage.local_only"
+msgid "Local library only. Changes will not be copied into your game save."
+msgstr "仅使用本地库。更改不会写入游戏存档。"
+
+#. No verified account directory exists for the active player.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:298 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
+msgctxt "main.storage.account_unavailable"
+msgid "The account library is unavailable. Check your Steam account and reload the save."
+msgstr "账户库不可用。请检查 Steam 账户并重新加载存档。"

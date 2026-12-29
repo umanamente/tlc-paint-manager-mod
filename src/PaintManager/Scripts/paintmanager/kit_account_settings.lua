@@ -1,4 +1,4 @@
--- Update 7 reads preferences from the existing account library once. Kit owns
+-- INI profiles read preferences from the existing account library once. Kit owns
 -- revision checks and file publication for the separate scalar preferences file.
 local Client = require("paintmanager.vendor.CaretakerKitClient")
 local Ini = require("paintmanager.vendor.CaretakerKitIni")

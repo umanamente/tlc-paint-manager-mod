@@ -8,6 +8,23 @@ On Update 7 (Steam build 27024100, UE4SS 527a483b, Kit 0.13.2), the title menu p
 
 In an isolated profile, PaintManager 0.4.0-dev.4 published a seeded 45 m radius, accepted 40 m through its Kit settings handler and read 40 m on a cold start. In a second profile without a SaveGames directory, it published the 35 m default and saved 50 m. After creating the empty account directory and restarting, it recovered 50 m and accepted 45 m in the same early preferences file. All checks ran at the title without loading a world.
 
+## Update 8 qualification
+
+Tested a local 0.5.0-dev.1 package on Windows Steam build 27464364 (0.12.0.656598) with UE4SS 527a483b, Caretaker Kit 1.7.0 and SDK 1.4.0. The test installation used its own profile, copied account files and a copy of a manual save. A fresh JMAP captured after world load contained all 273 reflected methods in [the reference inventory](native-call-contracts.json). Parameter metadata and sizes matched.
+
+| Operation | Observed in game |
+| --- | --- |
+| Learn | Bubble Octo unlocked with eight matching cans. Learn all unlocked the remaining 20 eligible recipes. The backpack and 81 in-range boxes retained their contents across both checks. |
+| Four-can threshold | Three accessible Ink Strip cans produced no grant attempt. A fourth can yielded exactly one new Vault entry. All 974 occupied physical slots including serialized data, plus 133 resource readings across 109 modules, matched before and after learning. |
+| Gather and return | Gathered five cans, returned one and then the remaining four. A separate 425-can gather and return restored each inventory's item totals with zero skipped cans. |
+| Container and editor controls | The ship editor and character inventory received their preset controls. A live container button moved one can. Separate checks verified six cans through Deposit all paints and five additional cans through Deposit Similar. |
+| Presets | Fin 1 changed the deck and Save test 13 changed five character zones. Inventory and equipment totals were conserved. A temporary preset was created and deleted. |
+| Cold restart | After an ordinary save to a new slot, the game restarted with a clean ZIP. All 122 extracted files matched the package manifest. An independent observer found all 21 learned recipes, the expected paints in all nine zones and matching item totals for each of 82 inventories. |
+| Unverified build | Only the isolated Steam manifest was changed to report build 99999999. The window displayed a Russian compatibility warning. Learning, gathering and applying a preset were rejected. Four existing presets were browsed, a fifth was created and deleted and a favorite was switched off without save staging. |
+| Return to Update 8 | The title read the 45 m setting saved during limited mode. After restoration and reconciliation the favorite was still off. All 16 original profile files retained their initial SHA-256 values. |
+
+The action checks used game-thread callbacks on a temporary instrumented installation, including real UMG widgets and native inventory operations. The cold restart used a separate observer with the unmodified packaged mod. Mouse hit testing and behavior on a future game binary remain unverified.
+
 ## Update 7 qualification
 
 PaintManager 0.4.0-dev.2 was exercised on Steam build 27024100 with UE4SS 527a483b and Caretaker Kit 0.12.1. An isolated game installation loaded a copy of an existing manual save and its account library. The native signatures of all 248 engine and game methods in the reference inventory matched the running build.

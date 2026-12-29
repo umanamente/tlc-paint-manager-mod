@@ -718,4 +718,6 @@ return {
     ["ui.processing.field.slow_unit_ms"] = "Slow work threshold",
     ["ui.processing.field.log_sample_callbacks"] = "Detailed log sample interval",
     -- END ENGLISH ONLY
+    -- TRANSLATORS: Persistent notice on an unverified Steam build. Keep the build number.
+    ["ui.compatibility.limited"] = "Build {build} · Limited compatibility. Some game actions are disabled until verified.",
 }

@@ -1,7 +1,7 @@
 -- Map-load completion admission for supported game builds. No inventory
 -- traversal, carrier/file reads or writes run inside these callbacks. Bounded
 -- account identity getters bind the completed load before reconciliation.
-local supported_build = require("paintmanager.game_build").supported
+local capabilities = require("paintmanager.game_build").for_build
 local safe = require("paintmanager.safe")
 local M = {}
 local installed, loading, generation = false, false, 0
@@ -56,7 +56,7 @@ end
 function M.install(config, build, log_function)
     if installed then return true end
     logger = log_function
-    if not supported_build(build, config.reference_build or "25982825") then
+    if not capabilities(build, config.reference_build or "25982825").mirror then
         log("save_lifecycle_unsupported", "Automatic reconciliation requires a verified game build")
         return false, "Unsupported native storage lifecycle build"
     end

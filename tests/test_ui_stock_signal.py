@@ -67,6 +67,19 @@ class UIStockSignalTests(unittest.TestCase):
         self.lua.execute(HELPERS)
         self.lua.execute(STOCK_FIXTURE)
 
+    def test_limited_build_shows_its_id_and_keeps_both_learn_controls_off(self):
+        self.lua.execute("""
+        ui.callbacks.allowLearning=false
+        ui.callbacks.limitedBuild="99999999"
+        open_player();page("ready")
+        assert(visible_text_contains("99999999"))
+        assert(require("paintmanager.paint_view").learn_eligible(ui.model,ui.model.rows[3]))
+        assert(not ui.learn_all_control.widget.enabled and not ui.detail_learn_control.widget.enabled)
+        assert(ui.detail_learn_box.visible==1)
+        ui:set_learning(true);ui:set_learning(false)
+        assert(not ui.learn_all_control.widget.enabled and not ui.detail_learn_control.widget.enabled)
+        """)
+
     def test_partial_stock_updates_reuse_widgets_and_clear_absence(self):
         self.lua.execute('''
         open_player();quiet_render();local before=preserve_grid()

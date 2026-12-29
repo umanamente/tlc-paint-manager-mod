@@ -204,7 +204,84 @@ class SaveStoreTests(unittest.TestCase):
         d=sync("B"):get_result();assert(live_count(d)==1 and find(d,"first"))
         """)
 
-    def test_unverified_build_or_unready_restoration_never_publishes(self):
+    def local_store(self):
+        self.run_lua("""
+        local bridge = require("paintmanager.save_bridge")
+        bridge.local_context = function(token)
+            if notReady then return {status="not_ready"} end
+            return {status="ready", scopeId=scope_by_context[token], libraryPath=path_by_context[token],
+                accountId=account_by_context[token]}
+        end
+        function limited(expected) return save_store.new(config,"A","99999999",expected,settings) end
+        function browse()
+            local job=limited().begin_state_load();drain(job)
+            local p=job:get_progress()
+            assert(job.state=="done" and p.localOnly and not p.staged and not p.mirrorPending,job.error)
+            assert(p.snapshot.localOnly and reads+writes+context_reads==0)
+            return p.snapshot,job:get_result()
+        end
+        """)
+
+    def test_local_mode_browses_without_creating_a_primary_or_changing_a_backup(self):
+        self.local_store()
+        self.run_lua("""
+        local empty=browse();assert(empty.localSnapshot.missing and count_files()==0)
+        local backup=canonical(saved("first","Unchanged",4))
+        files["library.json.backup"]=backup
+        local snapshot,data=browse();assert(find(data,"first"))
+        assert(snapshot.localSnapshot.backupRaw==backup and not files["library.json"])
+        assert(files["library.json.backup"]==backup and count_files()==1)
+        """)
+
+    def test_local_changes_round_trip_without_accessing_the_save_carrier(self):
+        self.local_store()
+        self.run_lua("""
+        local s=browse()
+        local job=limited(s).begin_add(preset());drain(job);assert(job.state=="done",job.error)
+        local before,doc=browse();assert(find(doc,"preset-1"))
+        local edit=limited(before).begin_favorite("Item","DA_Paint_Canada",true);drain(edit)
+        assert(edit.state=="done" and not edit:get_progress().mirrorPending,edit.error)
+        local after,data=browse();assert(data.sections.favorites.data.records[1].enabled)
+        assert(after.raw==files["library.json"] and not limited().verify_snapshot(after))
+        local delete=limited(after).begin_delete("preset-1");drain(delete);assert(delete.state=="done",delete.error)
+        local _,updated=browse();assert(live_count(updated)==0 and #updated.sections.presets.data.tombstones==1)
+        assert(reads+writes+context_reads==0)
+        """)
+
+    def test_supported_session_merges_local_edits_without_reviving_a_deleted_preset(self):
+        self.local_store()
+        self.run_lua("""
+        local old=canonical(saved("first","Keep deleted",9))
+        files["library.json"]=old;raw_by_context.A=old
+        local snapshot=browse()
+        local remove=limited(snapshot).begin_delete("first");drain(remove);assert(remove.state=="done")
+        local changed=browse()
+        local add=limited(changed).begin_add(preset("next","New",15));drain(add);assert(add.state=="done")
+        assert(raw_by_context.A==old and reads+writes+context_reads==0)
+        local verified=save_store.new(config,"A","27464364",nil,settings).begin_state_load()
+        drain(verified);assert(verified.state=="done" and verified:get_progress().staged,verified.error)
+        assert(not find(verified:get_result(),"first") and find(verified:get_result(),"next"))
+        assert(raw_by_context.A==files["library.json"] and raw_by_context.A~=old)
+        """)
+
+    def test_local_edit_rejects_account_context_and_file_changes(self):
+        for change in ('account_by_context.A="76561198000000003"', 'scope_by_context.A="new"',
+                       'notReady=true', 'files["library.json"]=canonical(saved("other","Other",5))'):
+            with self.subTest(change=change):
+                self.setUp()
+                self.local_store()
+                self.run_lua("""
+                files["library.json"]=canonical(saved("first","Keep",1))
+                local preview=browse()
+                local job=limited(preview).begin_delete("first")
+                job:step_one()
+                """ + change + """
+                local initial=files["library.json"]
+                drain(job);assert(job.state=="error" and files["library.json"]==initial)
+                assert(reads+writes+context_reads==0)
+                """)
+
+    def test_local_only_requires_an_account_and_mirrored_mode_requires_restoration(self):
         for build in ('nil', '"unknown"', '"25982826"'):
             with self.subTest(build=build):
                 self.setUp()

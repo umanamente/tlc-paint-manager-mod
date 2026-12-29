@@ -260,6 +260,18 @@ class UIPresetsTests(unittest.TestCase):
         assert(#preset_requests==0)
         ''')
 
+    def test_limited_build_offers_local_edits_without_apply(self):
+        self.lua.execute("""
+        ui.callbacks.allowApply=false
+        open_presets();choose_target();select_preset("Deck Runner")
+        assert(preset_has(ui.preset_detail_zones,"Exodus Stamp"))
+        assert(ui.preset_controls.save.widget:GetIsEnabled())
+        assert(ui.preset_controls.delete.widget:GetIsEnabled())
+        assert(not ui.preset_controls.apply.widget:GetIsEnabled())
+        click_control("apply")
+        assert(#preset_requests==0)
+        """)
+
     def test_selected_preset_details_use_native_names_and_requested_zone_order(self):
         self.lua.execute('''
         open_presets();select_preset()

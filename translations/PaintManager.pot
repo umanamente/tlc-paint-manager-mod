@@ -1264,6 +1264,13 @@ msgctxt "ui.error.search_text"
 msgid "PaintManager could not read the search field text"
 msgstr ""
 
+#. Persistent notice on an unverified Steam build. Keep the build number.
+#: src/PaintManager/Scripts/paintmanager/locales/en_ui.lua:722 src/PaintManager/Scripts/paintmanager/ui.lua
+#, python-brace-format
+msgctxt "ui.compatibility.limited"
+msgid "Build {build} · Limited compatibility. Some game actions are disabled until verified."
+msgstr ""
+
 #. Verified outcome inserted in the status after learning one color's recipe.
 #: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:4 src/PaintManager/Scripts/paintmanager/player_messages.lua
 msgctxt "main.outcome.learned"
@@ -1501,338 +1508,350 @@ msgctxt "main.storage.busy"
 msgid "Wait for the current command to finish before importing configurations."
 msgstr ""
 
-#. Shown on the presets page or when importing on a game build for which persistence has not been verified.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:102 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
-msgctxt "main.storage.build"
-msgid "Saving PaintManager settings and presets requires the verified game build."
-msgstr ""
-
 #. Result of applying a saved paint layout. {outcome} is the operation outcome, including failures and partial changes.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:117 src/PaintManager/Scripts/main.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:115 src/PaintManager/Scripts/main.lua
 #, python-brace-format
 msgctxt "main.preset.result"
 msgid "Preset result: {outcome}"
 msgstr ""
 
 #. Presets action requires a freshly read paint state and a current target: either character or ship.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:119 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:117 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
 msgctxt "main.preset.refresh_required"
 msgid "Refresh paint state and select the current target first."
 msgstr ""
 
 #. Saving/applying a preset failed because the character or ship paint zones could not all be read. May also appear in the game's paint editor.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:121 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/native_editor.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:119 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/native_editor.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
 msgctxt "main.preset.target_incomplete"
 msgid "The selected paint target is incomplete; inspect diagnostics and refresh."
 msgstr ""
 
 #. Validation of a new preset name in PaintManager or the game's paint editor. The limit is in bytes rather than characters.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:123 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/native_editor.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:121 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/native_editor.lua
 msgctxt "main.preset.name_invalid"
 msgid "Enter a configuration name (1–128 UTF-8 bytes, no control characters)."
 msgstr ""
 
 #. Fallback refusal when a requested action, including a paint transfer, does not match a known command.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:135 src/PaintManager/Scripts/main.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:133 src/PaintManager/Scripts/main.lua
 msgctxt "main.queue.unknown"
 msgid "Unknown command"
 msgstr ""
 
 #. Command refusal while an indivisible operation is in progress.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:137 src/PaintManager/Scripts/main.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:135 src/PaintManager/Scripts/main.lua
 msgctxt "main.queue.atomic_busy"
 msgid "Another atomic operation is running"
 msgstr ""
 
 #. A player action could not be queued because the pending command limit was reached.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:143 src/PaintManager/Scripts/main.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:141 src/PaintManager/Scripts/main.lua
 msgctxt "main.queue.full"
 msgid "Command queue is full"
 msgstr ""
 
 #. Fallback shown when an action cannot identify the character or game world currently in use.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:148 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:146 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
 msgctxt "main.error.no_character"
 msgid "No valid current character or world"
 msgstr ""
 
 #. A scan or transfer stopped when the character/world no longer matched the one for which stock was read.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:150 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:148 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
 msgctxt "main.error.context_changed"
 msgid "Collection context changed; reopen the window to refresh nearby containers"
 msgstr ""
 
 #. Shared fallback when a stock scan, preset inspection or save operation failed and supplied no specific detail; it can appear in the game's paint editor.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:152 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/native_editor.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:150 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/native_editor.lua
 msgctxt "main.error.job_failed"
 msgid "Collection job failed"
 msgstr ""
 
 #. Error fallback after a completed stock scan returned no results model.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:154 src/PaintManager/Scripts/main.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:152 src/PaintManager/Scripts/main.lua
 msgctxt "main.error.missing_model"
 msgid "Completed collection job returned no model"
 msgstr ""
 
 #. Action refused or interrupted because the player is outside the ship connection or the ship cannot be confirmed.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:156 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:154 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
 msgctxt "main.connection.lost"
 msgid "Signal lost. Move closer to the ship."
 msgstr ""
 
 #. Fallback error when opening PaintManager requires a loaded save and a player-controlled character.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:158 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:156 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
 msgctxt "main.error.load_character"
 msgid "Load a save and leave vehicle controls"
 msgstr ""
 
 #. Fallback for a command interrupted by an error while drawing the PaintManager window.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:160 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/ui.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:158 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/ui.lua
 msgctxt "main.error.render_failed"
 msgid "UI rendering failed"
 msgstr ""
 
 #. Learn all refusal. No unlearned recipe has at least four cans of its color across eligible stock.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:167 src/PaintManager/Scripts/main.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:165 src/PaintManager/Scripts/main.lua
 msgctxt "main.bulk.none"
 msgid "No locked recipe has four matching cans in your backpack and ship boxes combined."
 msgstr ""
 
 #. Learn all receipt. {outcome} is the batch result; {learned}/{total} counts learned versus initially eligible recipes; {known}, {rejected} and {unverified} are other result counts.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:173 src/PaintManager/Scripts/main.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:171 src/PaintManager/Scripts/main.lua
 #, python-brace-format
 msgctxt "main.bulk.result"
 msgid "Batch {outcome}: learned {learned}/{total}; already known {known}; rejected {rejected}; unverified {unverified}."
 msgstr ""
 
 #. Learn all was interrupted after a native attempt. {outcome} identifies its result; completed recipe grants remain in effect.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:175 src/PaintManager/Scripts/main.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:173 src/PaintManager/Scripts/main.lua
 #, python-brace-format
 msgctxt "main.bulk.after_attempt"
 msgid "Batch stopped: {outcome}. Recipes already granted remain learned; see the report."
 msgstr ""
 
 #. Recipe learning refusal after the current player or world changed.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:181 src/PaintManager/Scripts/main.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:179 src/PaintManager/Scripts/main.lua
 msgctxt "main.learn.context_changed"
 msgid "The player context changed. Reopen the window before learning."
 msgstr ""
 
 #. An action was requested while the PaintManager window was closing. The existing English is also reused for some preset and transfer actions.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:183 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:181 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
 msgctxt "main.learn.window_closed"
 msgid "The window closed before recipe learning started."
 msgstr ""
 
-#. Recipe learning refusal on an unsupported build. The existing English is also reused by the preset-apply guard.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:185 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
+#. Recipe learning refusal on an unsupported build.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:183 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
 msgctxt "main.learn.build_unverified"
 msgid "Recipe learning is unavailable because the installed game build is not the verified reference build."
 msgstr ""
 
 #. A shared busy guard refuses recipe learning; the existing English is also reused for preset and paint transfer actions.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:187 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:185 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
 msgctxt "main.learn.busy"
 msgid "Wait for the current command to finish before learning a recipe."
 msgstr ""
 
 #. Learn refusal when the current paint count is still missing or belongs to a different scan range.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:189 src/PaintManager/Scripts/main.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:187 src/PaintManager/Scripts/main.lua
 msgctxt "main.learn.refresh_required"
 msgid "Reopen the window and wait for the ship stock count before learning."
 msgstr ""
 
 #. A fresh stock check contradicted the earlier count for one recipe. Four matching physical cans are required.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:191 src/PaintManager/Scripts/main.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:189 src/PaintManager/Scripts/main.lua
 msgctxt "main.learn.cached_stock_changed"
 msgid "Could not confirm four matching cans in your backpack and the scanned ship boxes. Reopen the window to refresh."
 msgstr ""
 
 #. Eligibility failure for one recipe: it must be locked and stock must contain four matching cans in total.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:193 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:191 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
 msgctxt "main.learn.not_eligible"
 msgid "Learning requires a locked recipe and four matching cans in your backpack and ship boxes combined."
 msgstr ""
 
 #. Single-recipe error after a failed or unverified operation. {outcome} is the result or detailed error text.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:199 src/PaintManager/Scripts/main.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:197 src/PaintManager/Scripts/main.lua
 #, python-brace-format
 msgctxt "main.learn.failed"
 msgid "Recipe learning result: {outcome}. Check the report and log before retrying."
 msgstr ""
 
 #. Shown after interruption if a recipe-learning call already happened. {outcome} is that attempt's result.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:201 src/PaintManager/Scripts/main.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:199 src/PaintManager/Scripts/main.lua
 #, python-brace-format
 msgctxt "main.learn.after_attempt"
 msgid "The recipe call was already attempted: {outcome}. Closing or changing radius does not undo it."
 msgstr ""
 
 #. Status when changing the ship radius cancels the ongoing paint count. Reopening starts a count for the new range.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:221 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:219 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
 msgctxt "main.cancel.radius_changed"
 msgid "Range changed. Reopen the window to count paint in the new range."
 msgstr ""
 
 #. Fallback cancellation reason for a stopped refresh when no more specific player-facing explanation is available.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:223 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:221 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
 msgctxt "main.cancel.default"
 msgid "Refresh cancelled"
 msgstr ""
 
 #. Cancellation reason when closing PaintManager interrupts an operation. A transfer receipt can include this message.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:225 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:223 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
 msgctxt "main.cancel.window_closed"
 msgid "Window closed; unfinished refresh cancelled"
 msgstr ""
 
 #. Cancellation reason when the player closes the window while an action is still in the queue.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:227 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:225 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
 msgctxt "main.cancel.before_start"
 msgid "Window closed; command cancelled before starting"
 msgstr ""
 
 #. Shown if the player changes a preference or favorite before preferences have loaded.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:238 src/PaintManager/Scripts/main.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:236 src/PaintManager/Scripts/main.lua
 msgctxt "main.settings.not_ready"
 msgid "Wait for preferences to finish loading."
 msgstr ""
 
 #. Saving a setting or favorite was rejected because too many changes are already queued.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:240 src/PaintManager/Scripts/main.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:238 src/PaintManager/Scripts/main.lua
 msgctxt "main.settings.queue_full"
 msgid "Too many pending changes. Try again shortly."
 msgstr ""
 
 #. An invalid preference was rejected; also used for an invalid backpack target when gathering paint.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:242 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/transfer_controls.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:240 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/transfer_controls.lua
 msgctxt "main.settings.invalid"
 msgid "This setting is unavailable."
 msgstr ""
 
 #. Favorite action rejected because PaintManager cannot identify the selected paint reliably yet.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:244 src/PaintManager/Scripts/main.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:242 src/PaintManager/Scripts/main.lua
 msgctxt "main.settings.invalid_paint"
 msgid "This paint cannot be added to favorites yet."
 msgstr ""
 
 #. Preference write failed or could not be verified. {error} is the returned reason.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:246 src/PaintManager/Scripts/main.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:244 src/PaintManager/Scripts/main.lua
 #, python-brace-format
 msgctxt "main.settings.failed"
 msgid "Preferences could not be confirmed: {error}"
 msgstr ""
 
 #. Cancellation notice after the player hides developer tools using the checkbox in ordinary Settings.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:251 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:249 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
 msgctxt "main.settings.developer_hidden"
 msgid "Developer tools were hidden."
 msgstr ""
 
-#. Confirmation when a preference applies until the game closes.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:260 src/PaintManager/Scripts/main.lua
-msgctxt "main.settings.session_applied"
-msgid "Applied for this session."
-msgstr ""
-
 #. Wheel action opening the Settings tab of the mod.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:262 src/PaintManager/Scripts/paintmanager/caretakerkit.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:258 src/PaintManager/Scripts/paintmanager/caretakerkit.lua
 msgctxt "ui.caretakerkit.settings"
 msgid "PaintManager Settings"
 msgstr ""
 
-#. Confirmation after writing Update 7 preferences for the current Steam account.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:264 src/PaintManager/Scripts/main.lua
+#. Confirmation after writing INI preferences for the current Steam account.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:260 src/PaintManager/Scripts/main.lua
 msgctxt "main.settings.kit_saved"
 msgid "Settings saved."
 msgstr ""
 
 #. Kit preference selecting the tab shown when opening the mod.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:266 src/PaintManager/Scripts/paintmanager/kit_preferences.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:262 src/PaintManager/Scripts/paintmanager/kit_preferences.lua
 msgctxt "ui.caretakerkit.start_page"
 msgid "Opening tab"
 msgstr ""
 
 #. Diagnostic action that records a snapshot of paint data.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:268 src/PaintManager/Scripts/main.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:264 src/PaintManager/Scripts/main.lua
 msgctxt "ui.caretakerkit.snapshot"
 msgid "Record paint snapshot"
 msgstr ""
 
 #. Diagnostic action that inspects paint-related game objects.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:270 src/PaintManager/Scripts/main.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:266 src/PaintManager/Scripts/main.lua
 msgctxt "ui.caretakerkit.discovery"
 msgid "Run paint discovery"
 msgstr ""
 
 #. Diagnostic action that exports the Unreal reflection map.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:272 src/PaintManager/Scripts/main.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:268 src/PaintManager/Scripts/main.lua
 msgctxt "ui.caretakerkit.jmap"
 msgid "Export JMAP"
 msgstr ""
 
 #. Inline summary of the PaintManager names setting in Caretaker Kit.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:274
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:270
 msgctxt "ui.caretakerkit.short.names"
 msgid "Show names under the paint swatches."
 msgstr ""
 
 #. Inline summary of the PaintManager language setting in Caretaker Kit.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:276
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:272
 msgctxt "ui.caretakerkit.short.language"
 msgid "Language of the mod interface and help."
 msgstr ""
 
 #. Inline summary of the PaintManager density setting in Caretaker Kit.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:278
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:274
 msgctxt "ui.caretakerkit.short.density"
 msgid "Choose how many colors fit on a row."
 msgstr ""
 
 #. Inline summary of the PaintManager sort setting in Caretaker Kit.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:280
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:276
 msgctxt "ui.caretakerkit.short.sort"
 msgid "Favorites stay at the top of each list."
 msgstr ""
 
 #. Inline summary of the PaintManager lastPage setting in Caretaker Kit.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:282
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:278
 msgctxt "ui.caretakerkit.short.lastPage"
 msgid "Choose the first tab to display."
 msgstr ""
 
 #. Inline summary of the PaintManager ship_radius setting in Caretaker Kit.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:284
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:280
 msgctxt "ui.caretakerkit.short.ship_radius"
 msgid "Sets the reach of ship storage and the player connection."
 msgstr ""
 
 #. Inline summary of the PaintManager quantity setting in Caretaker Kit.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:286
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:282
 msgctxt "ui.caretakerkit.short.quantity"
 msgid "Backpack target for a single paint color."
 msgstr ""
 
 #. Inline summary of the PaintManager similar setting in Caretaker Kit.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:288
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:284
 msgctxt "ui.caretakerkit.short.similar"
 msgid "Include other colors when depositing similar items."
 msgstr ""
 
 #. Inline summary of the PaintManager deposit setting in Caretaker Kit.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:290
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:286
 msgctxt "ui.caretakerkit.short.deposit"
 msgid "Add a paint-only action to an open storage box."
 msgstr ""
 
 #. Inline summary of the PaintManager developer setting in Caretaker Kit.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:292
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:288
 msgctxt "ui.caretakerkit.short.developer"
 msgid "Show the Debug tab inside PaintManager."
 msgstr ""
 
 #. Detailed help for the PaintManager opening_help setting in Caretaker Kit.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:294 src/PaintManager/Scripts/paintmanager/kit_preferences.lua
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:290 src/PaintManager/Scripts/paintmanager/kit_preferences.lua
 msgctxt "ui.caretakerkit.help.lastPage"
 msgid "Select the page PaintManager displays when you next open its window."
+msgstr ""
+
+#. A preset or inventory action was requested during another operation.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:292 src/PaintManager/Scripts/main.lua
+msgctxt "main.action.busy"
+msgid "Wait for the current action to finish."
+msgstr ""
+
+#. Applying a layout would move paint cans on a game build that has not been checked.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:294 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
+msgctxt "main.preset.build_unverified"
+msgid "Applying presets is disabled on this unverified game build."
+msgstr ""
+
+#. The player can edit a local account library without changing the game save.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:296 src/PaintManager/Scripts/main.lua
+msgctxt "main.storage.local_only"
+msgid "Local library only. Changes will not be copied into your game save."
+msgstr ""
+
+#. No verified account directory exists for the active player.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:298 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
+msgctxt "main.storage.account_unavailable"
+msgid "The account library is unavailable. Check your Steam account and reload the save."
 msgstr ""

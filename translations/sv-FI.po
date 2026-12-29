@@ -1509,12 +1509,6 @@ msgctxt "main.storage.busy"
 msgid "Wait for the current command to finish before importing configurations."
 msgstr "Vänta tills det aktuella kommandot är klart innan du importerar färgscheman."
 
-#. Shown on the presets page or when importing on a game build for which persistence has not been verified.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:102 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
-msgctxt "main.storage.build"
-msgid "Saving PaintManager settings and presets requires the verified game build."
-msgstr "Det krävs en verifierad spelversion för att spara PaintManagers inställningar och färgscheman."
-
 #. Result of applying a saved paint layout. {outcome} is the operation outcome, including failures and partial changes.
 #: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:117 src/PaintManager/Scripts/main.lua
 #, python-brace-format
@@ -1632,7 +1626,7 @@ msgctxt "main.learn.window_closed"
 msgid "The window closed before recipe learning started."
 msgstr "Fönstret stängdes innan receptinlärningen började."
 
-#. Recipe learning refusal on an unsupported build. The existing English is also reused by the preset-apply guard.
+#. Recipe learning refusal on an unsupported build.
 #: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:185 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
 msgctxt "main.learn.build_unverified"
 msgid "Recipe learning is unavailable because the installed game build is not the verified reference build."
@@ -1737,19 +1731,13 @@ msgctxt "main.settings.developer_hidden"
 msgid "Developer tools were hidden."
 msgstr "Utvecklarverktygen har dolts."
 
-#. Confirmation when a preference applies until the game closes.
-#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:260
-msgctxt "main.settings.session_applied"
-msgid "Applied for this session."
-msgstr "Gäller för den här sessionen."
-
 #. Wheel action opening the Settings tab of the mod.
 #: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:262
 msgctxt "ui.caretakerkit.settings"
 msgid "PaintManager Settings"
 msgstr "Inställningar för PaintManager"
 
-#. Confirmation after writing Update 7 preferences for the current Steam account.
+#. Confirmation after writing INI preferences for the current Steam account.
 #: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:264
 msgctxt "main.settings.kit_saved"
 msgid "Settings saved."
@@ -1833,3 +1821,34 @@ msgstr "Visa fliken Debug i PaintManager."
 msgctxt "ui.caretakerkit.help.lastPage"
 msgid "Select the page PaintManager displays when you next open its window."
 msgstr "Välj vilken sida PaintManager visar nästa gång du öppnar fönstret."
+
+#. Persistent notice on an unverified Steam build. Keep the build number.
+#: src/PaintManager/Scripts/paintmanager/locales/en_ui.lua:722 src/PaintManager/Scripts/paintmanager/ui.lua
+#, python-brace-format
+msgctxt "ui.compatibility.limited"
+msgid "Build {build} · Limited compatibility. Some game actions are disabled until verified."
+msgstr "Version {build} · Begränsad kompatibilitet. Vissa åtgärder är avstängda tills de har verifierats."
+
+#. A preset or inventory action was requested during another operation.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:292 src/PaintManager/Scripts/main.lua
+msgctxt "main.action.busy"
+msgid "Wait for the current action to finish."
+msgstr "Vänta tills den aktuella åtgärden är klar."
+
+#. Applying a layout would move paint cans on a game build that has not been checked.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:294 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
+msgctxt "main.preset.build_unverified"
+msgid "Applying presets is disabled on this unverified game build."
+msgstr "Förinställningar kan inte tillämpas i den här overifierade spelversionen."
+
+#. The player can edit a local account library without changing the game save.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:296 src/PaintManager/Scripts/main.lua
+msgctxt "main.storage.local_only"
+msgid "Local library only. Changes will not be copied into your game save."
+msgstr "Endast lokalt bibliotek. Ändringar kopieras inte till det sparade spelet."
+
+#. No verified account directory exists for the active player.
+#: src/PaintManager/Scripts/paintmanager/locales/en_main.lua:298 src/PaintManager/Scripts/main.lua src/PaintManager/Scripts/paintmanager/player_messages.lua
+msgctxt "main.storage.account_unavailable"
+msgid "The account library is unavailable. Check your Steam account and reload the save."
+msgstr "Kontots bibliotek är inte tillgängligt. Kontrollera ditt Steam-konto och läs in det sparade spelet igen."

@@ -872,7 +872,7 @@ function M:_sync_learn_all_enabled()
     self:_sync_transfer_controls()
     local button = self.learn_all_control
     if not button or not valid(button.widget) then return end
-    button.widget:SetIsEnabled(self.open and self:is_connected() and not self.learning and not self:_paint_actions_pending() and self.model and self.model.stockComplete == true
+    button.widget:SetIsEnabled(self.callbacks.allowLearning ~= false and self.open and self:is_connected() and not self.learning and not self:_paint_actions_pending() and self.model and self.model.stockComplete == true
         and self.model.cachePreview ~= true
         and (self.learn_all_ready_count or 0) > 0
         and button.generation == self.render_generation and button.model == self.model)
@@ -1238,7 +1238,7 @@ function M:_sync_preset_controls()
     local enabled = {
         ship = available, character = available, refresh = self.active_tab ~= "presets" or available, import = available,
         save = available and can_save and #view.library.presets < PRESET_LIMIT,
-        apply = available and library_ready and detail_ready and (state == "fill" or state == "replace"),
+        apply = self.callbacks.allowApply ~= false and available and library_ready and detail_ready and (state == "fill" or state == "replace"),
         delete = available and library_ready and detail_ready and preset ~= nil,
     }
     for name, button in pairs(controls) do
@@ -2110,6 +2110,9 @@ function M:_build()
     table.insert(self.buttons, 1, close_record)
     self:_add(title, self:_sized(self.close_button, 100, 36))
     self:_add(page, title)
+    if self.callbacks.limitedBuild then
+        self:_add(page, self:_text(caption("ui.compatibility.limited", { build = self.callbacks.limitedBuild }), 14, C.warning))
+    end
     local signal = self:_make("VerticalBox")
     local signal_title = self:_label(caption("ui.connection.lost"), 30, C.warning)
     signal_title:SetJustification(1)
@@ -2707,7 +2710,7 @@ function M:_render_details(row, model, empty_key)
     self.detail_preview:SetRenderOpacity(absent and absent_opacity(self.config) or 1)
     self.detail_preview:SetVisibility(4)
     self:_set_text(self.detail_description, t("ui.paint.details", { recipe = recipe, stock = stock }))
-    local eligible = self:is_connected() and not self:_paint_actions_pending() and learn_eligible(model, row)
+    local eligible = self.callbacks.allowLearning ~= false and self:is_connected() and not self:_paint_actions_pending() and learn_eligible(model, row)
     record.kind, record.row = eligible and "learn_recipe" or "paint_detail", row
     self.detail_learn_box:SetVisibility(eligible and 0 or 1)
     record.widget:SetIsEnabled(eligible and not self.learning)

@@ -1,6 +1,6 @@
 -- Account-local aggregate with an ordinary-save HUD mirror. Local commit and
 -- native staging are ordered, recoverable operations, never one transaction.
-local supported_build = require("paintmanager.game_build").supported
+local capabilities = require("paintmanager.game_build").for_build
 local processing = require("paintmanager.processing")
 local document = require("paintmanager.state_document")
 local bridge = require("paintmanager.save_bridge")
@@ -28,7 +28,10 @@ function M.new(config, token, build, expected_snapshot, options)
     options = options or {}
     expected_snapshot = snapshot_copy(expected_snapshot)
     local store, anchor = {}, nil
-    local native_worker = worker_store.available(options)
+    local features = capabilities(build, config.reference_build)
+    -- The worker coordinates a native mirror. Local-only work instead uses the
+    -- bounded repository below, with the same lock and conflict checks.
+    local native_worker = features.mirror and worker_store.available(options)
     store.backend = "lua_cooperative"
     local function begin(change, library_only)
         if native_worker then
@@ -36,7 +39,7 @@ function M.new(config, token, build, expected_snapshot, options)
                 expected_snapshot, options)
         end
         return setmetatable({ state = "running", phase = "state_read", processed = 0,
-            token = token, config = config, build = build,
+            token = token, config = config, local_only = not features.mirror, editing = change ~= nil,
             change = change, library_only = library_only, expected = expected_snapshot,
             options = options }, Job)
     end
@@ -70,8 +73,14 @@ function M.new(config, token, build, expected_snapshot, options)
         return job
     end
     function store.verify_snapshot(snapshot)
-        if not supported_build(build, config.reference_build) or type(snapshot) ~= "table" then
+        if not features.apply or type(snapshot) ~= "table" then
             return false, "Validated library snapshot is unavailable"
+        end
+        if not features.mirror then
+            local current = bridge.local_context(token)
+            if current.status ~= "ready" or current.scopeId ~= snapshot.scopeId or current.libraryPath ~= snapshot.path
+                or current.accountId ~= snapshot.accountId then return false, "Local account library unavailable" end
+            return repository.verify_snapshot(snapshot.path, snapshot.localSnapshot, options.repository)
         end
         if native_worker then return worker_store.verify_snapshot(token, snapshot) end
         local current = bridge.storage_context(token)
@@ -100,7 +109,7 @@ function Job:get_result() return self.state == "done" and self.result or nil end
 function Job:get_progress()
     return { state = self.state, phase = self.phase, processed = self.processed,
         total = self.processed + (self.state == "running" and 1 or 0), error = self.error, defer = self.child_defer == true,
-        staged = self.staged == true, localCommitted = self.local_committed == true,
+        localOnly = self.local_only, staged = self.staged == true, localCommitted = self.local_committed == true,
         mirrorPending = self.mirror_pending == true, missing = self.missing,
         revision = self.data and self.data.revision, scopeId = self.scope_id,
         outcome = self.outcome, snapshot = self.state == "done" and self.snapshot or nil,
@@ -116,7 +125,7 @@ function Job:cancel(reason)
         if progress and progress.localCommitted then self.local_committed = true end
     end
     if self.publication then self.publication:cancel(reason); self.publication = nil end
-    self.mirror_pending = self.local_committed and not self.staged
+    self.mirror_pending = not self.local_only and self.local_committed and not self.staged
     self.state, self.phase, self.error, self.result = "cancelled", "cancelled", reason, nil
     self.child = nil
     return self:get_progress()
@@ -130,7 +139,7 @@ function Job:_child(budget)
     self.child_defer = progress.defer == true
     if progress.localCommitted then self.local_committed = true end
     if progress.state == "error" and progress.localCommitted and self.phase == "local_publish" then
-        self.local_snapshot, self.outcome, self.mirror_pending = progress.snapshot, "local_uncertain", true
+        self.local_snapshot, self.outcome, self.mirror_pending = progress.snapshot, "local_uncertain", not self.local_only
         self.error = progress.error or "Local publication could not be verified"
         self:_finish()
         return false, progress
@@ -140,11 +149,15 @@ function Job:_child(budget)
     return progress.state == "done" or progress.state == "awaiting_mirror", progress
 end
 function Job:_current()
-    local current = bridge.storage_context(self.token)
+    local current = self.resolve(self.token)
     assert(current.status == "ready", current.error or "Player progress restoration is not ready")
     assert(current.accountId == self.account_id and current.libraryPath == self.path,
         "Storage account changed during reconciliation")
     assert(current.loadGeneration == self.load_generation, "Game load changed during reconciliation")
+    if self.local_only then
+        assert(current.scopeId == self.scope_id, "Player context changed")
+        return true
+    end
     local value = bridge.read(self.token, document.MAX_BYTES)
     assert(value.status == "present" or value.status == "missing", value.error or "Game mirror is unavailable")
     assert(value.raw == self.raw and value.scopeId == self.scope_id, "Game mirror changed during reconciliation")
@@ -155,11 +168,14 @@ function Job:_finish()
         local released = self.publication:finish_stage(self.staged and "staged" or "pending")
         if released.state ~= "done" then
             self.error = released.error or "Local writer lease release failed"
-            self.mirror_pending = not self.staged
+            self.mirror_pending = not self.local_only and not self.staged
         end
         self.publication = nil
     end
-    self.snapshot = { raw = self.staged and self.encoded or self.raw, scopeId = self.scope_id,
+    local raw = self.staged and self.encoded or self.raw
+    if self.local_only then raw = self.local_snapshot.raw end
+    self.snapshot = { raw = raw, localOnly = self.local_only,
+        scopeId = self.scope_id,
         accountId = self.account_id, path = self.path, localSnapshot = self.local_snapshot }
     self.snapshot.loadGeneration = self.load_generation
     self.result = self.library_only and self.data.sections.presets.data or self.data
@@ -168,17 +184,19 @@ function Job:_finish()
 end
 function Job:_unit(budget)
     if self.phase == "state_read" then
-        assert(supported_build(self.build, self.config.reference_build), "Storage is unavailable on this unverified game build")
+        if self.local_only then self.resolve = bridge.local_context else self.resolve = bridge.storage_context end
+        assert(self.resolve, "Local account library unavailable")
         assert(self.expected ~= false, "Reload the configuration library before saving it")
-        local current = bridge.storage_context(self.token)
+        local current = self.resolve(self.token)
         assert(current.status == "ready", current.error or "Player progress restoration is not ready")
         self.account_id, self.path = current.accountId, current.libraryPath
         self.load_generation = current.loadGeneration
-        local value = bridge.read(self.token, document.MAX_BYTES)
+        local value = self.local_only and { status = "missing", scopeId = current.scopeId }
+            or bridge.read(self.token, document.MAX_BYTES)
         assert(value.status == "present" or value.status == "missing", value.error or "Game mirror could not be read")
         self.raw, self.scope_id, self.missing = value.raw, value.scopeId, value.status == "missing"
         if self.expected then
-            assert(self.expected.raw == self.raw and self.expected.scopeId == self.scope_id
+            assert((self.local_only or self.expected.raw == self.raw) and self.expected.scopeId == self.scope_id
                 and self.expected.accountId == self.account_id and self.expected.path == self.path,
                 "Library preview changed; refresh before continuing")
             assert(self.expected.loadGeneration == self.load_generation, "Game loaded again since the library preview")
@@ -264,12 +282,20 @@ function Job:_unit(budget)
             self.encoded, self.child, self.phase = self.child:get_result(), nil, "state_preflight"
         end
     elseif self.phase == "state_preflight" then
-        self.native_source_matches = self.raw == self.encoded
         self:_current()
+        if self.local_only and (not self.editing or self.encoded == self.local_snapshot.raw) then
+            -- Browsing and no-op edits leave the primary and backup untouched.
+            local fresh, reason = repository.verify_snapshot(self.path, self.local_snapshot, self.options.repository)
+            assert(fresh, reason)
+            self.outcome = "local_only"
+            self:_finish()
+            return
+        end
+        self.native_source_matches = not self.local_only and self.raw == self.encoded
         local options = {}
         for key, value in pairs(self.options.repository or {}) do options[key] = value end
         options.is_current = function() return self:_current() end
-        options.encoded, options.hold_for_mirror = self.encoded, true
+        options.encoded, options.hold_for_mirror = self.encoded, not self.local_only
         options.lease_only = self.encoded == self.local_snapshot.raw
         self.child = repository.begin_validated_save(self.path, self.data, self.local_snapshot, self.encoded, options)
         self.phase = "local_publish"
@@ -278,8 +304,11 @@ function Job:_unit(budget)
         if done then
             self.local_committed = self.local_committed or progress.localCommitted == true
             self.local_snapshot, self.publication, self.child = progress.snapshot, self.child, nil
-            assert(self.local_snapshot.raw == self.encoded, "Local publication differs from the validated mirror payload")
-            self.phase = "state_stage"
+            assert(self.local_snapshot.raw == self.encoded, "Local publication differs from the validated document")
+            if self.local_only then
+                self.outcome = "local_only"
+                self:_finish()
+            else self.phase = "state_stage" end
         end
     elseif self.phase == "state_stage" then
         -- No rollback after local success. Retry reuses the stored IDs/times.
@@ -308,7 +337,7 @@ function Job:step_one(budget)
     if not ok then
         if self.child then pcall(function() self.child:cancel(tostring(err)) end) end
         if self.publication then pcall(function() self.publication:cancel(tostring(err)) end); self.publication = nil end
-        self.mirror_pending = self.local_committed and not self.staged
+        self.mirror_pending = not self.local_only and self.local_committed and not self.staged
         self.state, self.phase, self.error = "error", "error", tostring(err)
         self.result, self.child = nil, nil
     end

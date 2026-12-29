@@ -54,13 +54,17 @@ class SaveLifecycleTests(unittest.TestCase):
     def run_lua(self, source):
         self.lua.execute(source)
 
-    def test_update_7_admits_storage_after_restoration(self):
-        self.run_lua('''assert(install("27024100"))
-            assert(not lifecycle.consume())
-            load()
-            assert(lifecycle.consume().contextToken == token)
-            assert(bridge.storage_context(token).status == "ready")
-        ''')
+    def test_qualified_build_admits_storage_after_restoration(self):
+        for build in ("27024100", "27464364"):
+            with self.subTest(build=build):
+                self.setUp()
+                self.lua.globals().testedBuild = build
+                self.run_lua('''assert(install(testedBuild))
+                    assert(not lifecycle.consume())
+                    load()
+                    assert(lifecycle.consume().contextToken == token)
+                    assert(bridge.storage_context(token).status == "ready")
+                ''')
 
     def test_modules_are_inert_until_installed(self):
         self.run_lua('assert(registrations==0 and account_calls==0 and native_reads==0 and native_writes==0)')

@@ -98,8 +98,6 @@ return {
     ["main.storage.not_ready"] = "Wait for mod data to load. If storage failed, inspect the error before changing this save.",
     -- TRANSLATORS: Presets import was requested while another command or preference write was in progress.
     ["main.storage.busy"] = "Wait for the current command to finish before importing configurations.",
-    -- TRANSLATORS: Shown on the presets page or when importing on a game build for which persistence has not been verified.
-    ["main.storage.build"] = "Saving PaintManager settings and presets requires the verified game build.",
     -- BEGIN ENGLISH ONLY
     ["main.phase.state_read"] = "Reading this save's mod data",
     ["main.phase.state_decode"] = "Checking mod data versions",
@@ -122,7 +120,7 @@ return {
     -- TRANSLATORS: Validation of a new preset name in PaintManager or the game's paint editor. The limit is in bytes rather than characters.
     ["main.preset.name_invalid"] = "Enter a configuration name (1–128 UTF-8 bytes, no control characters).",
     -- BEGIN ENGLISH ONLY
-    ["main.preset.saved"] = "Configuration saved to the local library. Check the mirror status above.",
+    ["main.preset.saved"] = "Configuration saved to the local library.",
     ["main.preset.already_saved"] = "The current paint layout already matches a saved configuration.",
     ["main.preset.refreshed"] = "Current paint zones and saved configurations refreshed.",
     ["main.phase.preset_load"] = "Reading saved configurations",
@@ -181,7 +179,7 @@ return {
     ["main.learn.context_changed"] = "The player context changed. Reopen the window before learning.",
     -- TRANSLATORS: An action was requested while the PaintManager window was closing. The existing English is also reused for some preset and transfer actions.
     ["main.learn.window_closed"] = "The window closed before recipe learning started.",
-    -- TRANSLATORS: Recipe learning refusal on an unsupported build. The existing English is also reused by the preset-apply guard.
+    -- TRANSLATORS: Recipe learning refusal on an unsupported build.
     ["main.learn.build_unverified"] = "Recipe learning is unavailable because the installed game build is not the verified reference build.",
     -- TRANSLATORS: A shared busy guard refuses recipe learning; the existing English is also reused for preset and paint transfer actions.
     ["main.learn.busy"] = "Wait for the current command to finish before learning a recipe.",
@@ -256,11 +254,9 @@ return {
     -- END ENGLISH ONLY
     -- BEGIN ENGLISH ONLY
     -- END ENGLISH ONLY
-    -- TRANSLATORS: Confirmation when a preference applies until the game closes.
-    ["main.settings.session_applied"] = "Applied for this session.",
     -- TRANSLATORS: Wheel action opening the Settings tab of the mod.
     ["ui.caretakerkit.settings"] = "PaintManager Settings",
-    -- TRANSLATORS: Confirmation after writing Update 7 preferences for the current Steam account.
+    -- TRANSLATORS: Confirmation after writing INI preferences for the current Steam account.
     ["main.settings.kit_saved"] = "Settings saved.",
     -- TRANSLATORS: Kit preference selecting the tab shown when opening the mod.
     ["ui.caretakerkit.start_page"] = "Opening tab",
@@ -292,4 +288,12 @@ return {
     ["ui.caretakerkit.short.developer"] = "Show the Debug tab inside PaintManager.",
     -- TRANSLATORS: Detailed help for the PaintManager opening_help setting in Caretaker Kit.
     ["ui.caretakerkit.help.lastPage"] = "Select the page PaintManager displays when you next open its window.",
+    -- TRANSLATORS: A preset or inventory action was requested during another operation.
+    ["main.action.busy"] = "Wait for the current action to finish.",
+    -- TRANSLATORS: Applying a layout would move paint cans on a game build that has not been checked.
+    ["main.preset.build_unverified"] = "Applying presets is disabled on this unverified game build.",
+    -- TRANSLATORS: The player can edit a local account library without changing the game save.
+    ["main.storage.local_only"] = "Local library only. Changes will not be copied into your game save.",
+    -- TRANSLATORS: No verified account directory exists for the active player.
+    ["main.storage.account_unavailable"] = "The account library is unavailable. Check your Steam account and reload the save.",
 }

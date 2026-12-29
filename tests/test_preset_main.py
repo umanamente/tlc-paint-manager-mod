@@ -342,13 +342,13 @@ class PresetMainTests(unittest.TestCase):
         self.assertEqual(report['data']['outcome'], 'applied_verified')
         self.assertTrue(report['data']['attempted'])
 
-    def test_unknown_build_rejects_apply_but_allows_read_and_own_library_save(self):
+    def test_unverified_build_allows_local_save_and_explains_why_apply_is_disabled(self):
         self.run_lua('testBuild="different"')
         self.open_window()
         self.run_lua('''
         refresh_presets();assert(invoke("preset_save","target1","Trip"));step();step()
         local accepted,message=invoke("preset_apply","target1","saved1")
-        assert(not accepted and message:find("build",1,true))
+        assert(not accepted and message:find("build",1,true) and message:find("presets",1,true))
         assert(preset_stores==1 and preset_apply_jobs==0 and preset_attempts==0)
         ''')
 

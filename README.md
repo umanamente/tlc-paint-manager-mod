@@ -12,7 +12,7 @@ PaintManager is a Lua mod for **The Last Caretaker**. See which paints you own, 
 2. Load a save and stand within **35 m** of your ship. Leave vehicle controls and close any menus, then press **Ctrl+Alt+F10**. You can also use **Open PaintManager** in the cockpit paint editor.
 3. Open **Can Learn** to find unlearned recipes for which you have at least four matching cans in your backpack and nearby player storage boxes. Click **Learn** to add the recipe and keep the cans.
 
-With Caretaker Kit 1.0.0 installed on Update 7, open **Mod Settings → PaintManager** from the title or pause menu to edit your preferences. [Caretaker Kit on Nexus Mods](https://www.nexusmods.com/thelastcaretaker/mods/491)
+With Caretaker Kit installed on Update 7 or 8, open **Mod Settings → PaintManager** from the title or pause menu to edit your preferences. [Caretaker Kit on Nexus Mods](https://www.nexusmods.com/thelastcaretaker/mods/491)
 
 ## What you can do
 
@@ -29,7 +29,7 @@ With Caretaker Kit 1.0.0 installed on Update 7, open **Mod Settings → PaintMan
 
 ## Compatibility
 
-PaintManager supports **Update 7** (Windows Steam build **27024100**) and the original reference build **25982825** with UE4SS revision **527a483b**. Python is needed only for development. [Installation and compatibility](docs/gamers/installation.md)
+PaintManager supports Windows Steam builds **27464364** (Update 8), **27024100** (Update 7) and **25982825** with UE4SS revision **527a483b**. On other builds, a warning explains the limits on gameplay actions. Local settings, favorites and presets remain available when PaintManager can verify the account and read the required data. Python is needed only for development. [Installation and compatibility](docs/gamers/installation.md)
 
 ## Documentation
 

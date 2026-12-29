@@ -554,10 +554,14 @@ class PresetTests(unittest.TestCase):
         self.assertEqual(self.receipt()['outcome'], 'rejected')
         self.assertEqual(self.value('nativeCalls'), 0)
 
-    def test_update_7_applies_and_verifies_the_saved_layout(self):
-        self.run_lua('start();request.gameBuild="27024100";drain(job)')
-        self.assertEqual(self.receipt()['outcome'], 'applied_verified')
-        self.assertGreater(self.value('nativeCalls'), 0)
+    def test_qualified_build_applies_and_verifies_the_saved_layout(self):
+        for build in ("27024100", "27464364"):
+            with self.subTest(build=build):
+                self.setUp()
+                self.lua.globals().testedBuild = build
+                self.run_lua('start();request.gameBuild=testedBuild;drain(job)')
+                self.assertEqual(self.receipt()['outcome'], 'applied_verified')
+                self.assertGreater(self.value('nativeCalls'), 0)
 
     def test_unsupported_build_does_not_transfer(self):
         self.run_lua('start();request.gameBuild="other";drain(job)')

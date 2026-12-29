@@ -129,7 +129,7 @@ end
 
 local build = installed_build()
 local game_build = require("paintmanager.game_build")
-local verified_build = game_build.supported(build, config.reference_build)
+local features = game_build.for_build(build, config.reference_build)
 local paint_cache = paint_cache_module.new(config, build)
 local stock_cache = stock_cache_module.new(config, build)
 local connection = { connected = false }
@@ -241,6 +241,9 @@ local function storage_message(key, reason_key, keep)
 end
 
 local function publication(progress, keep)
+    if progress.localOnly then
+        return storage_message(progress.error and "main.storage.account_unavailable" or "main.storage.local_only", nil, keep)
+    end
     if progress.publicationPending and not progress.localCommitted then
         return storage_message("main.storage.publication_pending", nil, keep)
     end
@@ -277,7 +280,7 @@ local function editor_library(token, retry)
         or running_job.command == "preset_save" or running_job.command == "preset_refresh")
     if syncing or changing then return end
     if retry or preset_cache.token ~= token then
-        local current = save_bridge.storage_context(token)
+        local current = (features.mirror and save_bridge.storage_context or save_bridge.local_context)(token)
         if current.status ~= "ready" then
             preset_cache:clear(current.error or t("main.preset.refresh_required"))
             return nil, nil, preset_cache.error
@@ -339,7 +342,7 @@ end
 
 preferences = preferences_module.new({
     ready = function()
-        if not verified_build or not storage_snapshot then return nil end
+        if not storage_snapshot then return nil end
         if not character_possessed() then return nil end
         local token = collection.context()
         if token ~= context_token then return nil end
@@ -352,7 +355,7 @@ preferences = preferences_module.new({
         -- Follow only a verified preferences-only write from this exact preview.
         if preset_view and previous and preset_view.storageSnapshot == previous and previous.localSnapshot
             and type(previous.raw) == "string" and previous.raw == previous.localSnapshot.raw
-            and progress.snapshot and progress.staged and not progress.error then
+            and progress.snapshot and (progress.staged or progress.localOnly) and not progress.error then
             preset_view.storageSnapshot = progress.snapshot
             if preset_request and preset_request.storageSnapshot == previous then
                 preset_request.storageSnapshot = progress.snapshot
@@ -498,7 +501,7 @@ local function enqueue(command)
     return true, t("main.queue.queued")
 end
 
-local native_editor = verified_build and require("paintmanager.native_editor").new(config, {
+local native_editor = features.editor and require("paintmanager.native_editor").new(config, {
     log = log, context = collection.context, make_button = ui_module.make_editor_button,
     observe_container = function(pc) if deposit_similar then deposit_similar:probe(pc) end end,
     make_popup = ui_module.make_editor_popup, target = require("paintmanager.presets").editor_target,
@@ -990,7 +993,7 @@ local function step_collection(budget)
             -- A verified unchanged primary does not create a local commit.
             -- Matching post-stage bytes identify the same validated document.
             if (phase == "state_load" or phase == "state_sync") and window and window:is_open()
-                and window.active_tab == "presets" and progress.staged and not progress.error and storage_snapshot
+                and window.active_tab == "presets" and (progress.staged or progress.localOnly) and not progress.error and storage_snapshot
                 and storage_snapshot.localSnapshot and type(storage_snapshot.raw) == "string"
                 and storage_snapshot.raw == storage_snapshot.localSnapshot.raw and data.sections.presets then
                 initial_presets = { library = data.sections.presets.data, snapshot = storage_snapshot, contextToken = current.contextToken }
@@ -1200,10 +1203,10 @@ local function request_presets(command, target_id, value)
     if busy or running_job and not (command == "preset_save" and running_job.command == "storage_sync")
         or active_command or #pending > 0 or preset_request or bulk_request
         or command ~= "preset_save" and command ~= "preset_refresh" and #receipt_jobs >= config.max_pending then
-        return false, t("main.learn.busy")
+        return false, t("main.action.busy")
     end
     if not window or not window:is_open() or window_closing() then return false, t("main.learn.window_closed") end
-    if command == "preset_apply" and not verified_build then return false, t("main.learn.build_unverified") end
+    if command == "preset_apply" and not features.apply then return false, t("main.preset.build_unverified") end
     local token, err = check_context()
     if not token then
         if err then log("Preset context unavailable: " .. tostring(err)) end
@@ -1258,7 +1261,7 @@ end
 
 local function request_learning(item_id)
     if not connection_check() then return false, t("main.connection.lost") end
-    if not verified_build then return false, t("main.learn.build_unverified") end
+    if not features.recipes then return false, t("main.learn.build_unverified") end
     if busy or running_job or active_command or #pending > 0 or bulk_request
         or #receipt_jobs >= config.max_pending then
         return false, t("main.learn.busy")
@@ -1322,7 +1325,7 @@ end
 
 local function request_bulk_learning()
     if not connection_check() then return false, t("main.connection.lost") end
-    if not verified_build then return false, t("main.learn.build_unverified") end
+    if not features.recipes then return false, t("main.learn.build_unverified") end
     if busy or running_job or active_command or #pending > 0 or bulk_request
         or #receipt_jobs >= config.max_pending then
         return false, t("main.learn.busy")
@@ -1349,10 +1352,10 @@ end
 local function request_transfer(command, item_id)
     local started_ms = work_budget.clock_ms()
     if not transfers.is_command(command) then return false, t("main.queue.unknown") end
-    if not verified_build then return false, t("main.transfer.build_unverified") end
+    if not features.inventory then return false, t("main.transfer.build_unverified") end
     if not window or not window:is_open() or window_closing() then return false, t("main.learn.window_closed") end
     if busy or running_job or paused_open or active_command or #pending > 0 or #receipt_jobs >= config.max_pending then
-        return false, t("main.learn.busy")
+        return false, t("main.action.busy")
     end
     local take = not transfers.is_return(command)
     local scope = take and connection.scope
@@ -1385,7 +1388,6 @@ end
 local function request_import()
     if busy or running_job or active_command or #pending > 0 or preferences:is_busy() then return false, t("main.storage.busy") end
     if not window or not window:is_open() then return false, t("main.learn.window_closed") end
-    if not verified_build then return false, t("main.storage.build") end
     if not storage_snapshot then return false, t("main.storage.not_ready") end
     return enqueue("preset_import")
 end
@@ -1480,14 +1482,14 @@ function developer.settle(budget)
 end
 
 function developer.change_settings(changes)
-    if developer.caretakerkit and build ~= config.reference_build then
+    if developer.caretakerkit and features.accountIni then
         local ok, reason = developer.caretakerkit.apply(changes)
         if not ok then return false, t(reason == "settings_invalid_value" and "main.settings.invalid" or "main.settings.not_ready") end
-        return true, t(build == game_build.update7 and "main.settings.kit_saved" or "main.settings.session_applied")
+        return true, t("main.settings.kit_saved")
     end
     if not connection_check() then return false, t("main.connection.lost") end
     local accepted, code = preferences:change_settings(changes)
-    if code == "preferences_not_ready" and build == config.reference_build
+    if code == "preferences_not_ready" and not features.accountIni
         and (not storage_snapshot or not preferences.loaded) then
         return false, t("main.settings.not_ready"), "preferences_loading"
     end
@@ -1500,6 +1502,8 @@ end
 local function get_window()
     if not window then
         window = ui_module.new(config, {
+            limitedBuild = features.limited and build or nil,
+            allowLearning = features.recipes, allowApply = features.apply,
             enqueue = enqueue, learn_recipe = request_learning,
             learn_all = request_bulk_learning, transfer_paint = request_transfer, log = log,
             processing_descriptors = processing.descriptors, processing_snapshot = developer.snapshot,
@@ -1513,6 +1517,7 @@ local function get_window()
             change_settings = developer.change_settings,
             favorite = function(asset_type, asset_name, enabled)
                 if not connection_check() then return false, t("main.connection.lost") end
+                if not features.mirror and not storage_snapshot then return false, t("main.storage.account_unavailable") end
                 local accepted, code = preferences:favorite(asset_type, asset_name, enabled)
                 local key = code == "preferences_queue_full" and "main.settings.queue_full"
                     or code == "preferences_invalid_favorite" and "main.settings.invalid_paint"
@@ -1716,7 +1721,11 @@ local function pump_body(draining)
             scopeId = storage_snapshot.scopeId, accountId = storage_snapshot.accountId,
             libraryPath = storage_snapshot.path, loadGeneration = storage_snapshot.loadGeneration } or binding
         if context_token and expected and character_possessed() then
-            local current = save_bridge.storage_context(context_token)
+            -- Cache bindings come from map restoration. Only a local-only
+            -- library snapshot uses the independent account resolver.
+            local resolve = storage_snapshot and storage_snapshot.localOnly and save_bridge.local_context
+                or save_bridge.storage_context
+            local current = resolve(context_token)
             if current.status ~= "ready" then
                 reset_context(current.error or "Storage restoration scope is no longer ready", nil)
             elseif current.scopeId ~= expected.scopeId or current.accountId ~= expected.accountId
@@ -1911,7 +1920,7 @@ local function pump_body(draining)
         elseif window.set_transfer_state
             and (not opened or not window.active_tab or window.active_tab == "learned"
                 or window.active_tab == "ready" or window.active_tab == "missing") then
-            if verified_build then
+            if features.inventory then
                 transfers:refresh(window, context_token, model, developer.scheduler_ms, preparation_budget)
             elseif not window.transfer_state then
                 window:set_transfer_state({ contextToken = context_token, unavailable = t("main.transfer.build_unverified") })
@@ -1993,7 +2002,7 @@ local function pump_body(draining)
     end
     if not active_command then
         if #pending == 0 then
-            if sync_event and verified_build and not preferences.active
+            if sync_event and features.mirror and not preferences.active
                 and (not preferences:is_busy() or not storage_snapshot or native_editor and native_editor.popup)
                 and character_possessed() then
                 local event = sync_event; sync_event = nil
@@ -2060,13 +2069,12 @@ local function pump_body(draining)
                 local connected = connection_check()
                 if not connected then
                     message = t("main.connection.lost")
-                elseif verified_build and not storage_snapshot and character_possessed() then
+                elseif not storage_snapshot and character_possessed() then
                     storage_snapshot = nil
                     preset_view = nil
                     if type(ui.set_presets) == "function" then ui:set_presets(nil) end
                     start_collection("toggle", true)
                 else
-                    if not verified_build then persistence(storage_message("main.storage.build", nil, true)) end
                     start_collection(command)
                 end
             end
@@ -2283,8 +2291,7 @@ if ModRef and type(ModRef.GetSharedVariable) == "function" then
             return queued, reason
         end,
         text=t, language=function() return i18n.language end, writing=function() return preferences:is_busy() end,
-        sessionOnly=not verified_build,
-        accountStore=build == game_build.update7 and save_bridge.settings_paths or nil,
+        accountStore=features.accountIni and save_bridge.settings_paths or nil,
         read=function()
             if not preferences.loaded or not storage_snapshot then return nil, "settings_loading" end
             return preferences.settings, preferences.generation
@@ -2293,7 +2300,7 @@ if ModRef and type(ModRef.GetSharedVariable) == "function" then
             if not connection_check() then return nil, t("main.connection.lost") end
             return preferences:change_confirmed(changes, complete)
         end,
-        publish=build ~= config.reference_build and function(values)
+        publish=features.accountIni and function(values)
             developer.kitSettings = values
             developer.publish_preferences(values or preferences.default_settings, ui_favorites)
         end or nil,
@@ -2317,7 +2324,7 @@ if Key.ESCAPE ~= nil then
     else log("Could not bind Escape: " .. tostring(failure)) end
 else log("Shortcut unavailable: Escape") end
 save_lifecycle.install(config, build, function(key, detail) log(key .. ": " .. tostring(detail)) end)
-if verified_build then
+if features.inventory then
     deposit_similar = require("paintmanager.deposit_similar").install(config, {
         game_build = function() return build end,
         make_button = function(tree, serial, key, stock_button)
@@ -2342,6 +2349,6 @@ end
 local background_state = background.describe()
 log("Report backend=" .. background_state.backend .. (background_state.reason and ": " .. background_state.reason or ""))
 log("Ready; build=" .. build .. ". Opening the window requests one ship paint and stock interval. Ship radius defaults to 35 m and Settings allows up to 50 m. The same ship point/radius gates the window and boxes. Explicit recipe learning keeps resources; no automatic grants. Shortcut checks are UE4SS-only.")
-if not verified_build then
-    log("Build differs from research reference; compatibility requires verification.")
+if features.limited then
+    log("Limited compatibility for build " .. build .. ": " .. json.encode(features))
 end

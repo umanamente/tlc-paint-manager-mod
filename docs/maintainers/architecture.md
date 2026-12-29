@@ -13,6 +13,12 @@ UE4SS loads [main.lua](../../src/PaintManager/Scripts/main.lua). The entry point
 | Interface | `ui.lua`, `ui_resources.lua`, `native_editor.lua`, `native_deposit_widget.lua` | Build and own the main UMG window and its resources. Attach controls to supported native editors and container menus. |
 | Language | `languages.lua`, `i18n.lua`, `locales/` | Select a language, resolve stable message keys and fall back to English. |
 
+### Game compatibility
+
+`game_build.for_build` returns a fresh capability table for the Steam build. Check recipes, inventory transfers, preset application, editor integration and save mirroring separately. Applying a preset also requires inventory support. The entry point controls what the player sees. Gameplay and storage modules check their own capability before accessing a write path. To qualify a new build, compare the reflected interfaces and exercise each operation on a copied save before enabling its flag.
+
+Builds 27024100 and 27464364 use account INI settings. Build 25982825 retains the library settings path. An unknown or missing build ID selects account INI settings and disables all five game integrations. `save_bridge.local_context` checks the player token, active account and library path without reading the save mirror. The local store checks the binding again as work advances, validates the existing file and publishes only explicit edits. It skips the save worker, restoration hooks and mirror staging. A later supported session can reconcile the files through the normal merge.
+
 ### Follow one action
 
 A **Learn** click starts with a row from the last completed collection. The coordinator routes the request to the learner. The learner resolves the current Vault, checks the backpack and contributing boxes for four matching cans, verifies recipe membership, asks the game to grant the recipe once, then queries membership again. Only a verified result is reported as learned.

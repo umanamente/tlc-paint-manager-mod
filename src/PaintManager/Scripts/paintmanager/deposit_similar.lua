@@ -1,6 +1,6 @@
 -- The separate paint button and the stock Deposit Similar action share a
 -- verified open-box transfer. Each game-thread step moves at most one stack.
-local supported_build = require("paintmanager.game_build").supported
+local capabilities = require("paintmanager.game_build").for_build
 local collection = require("paintmanager.collection")
 local transfer = require("paintmanager.paint_transfer")
 local M = {}
@@ -12,7 +12,7 @@ end
 
 function M:_allowed(token)
     return not self.closed and (self.enabled.stock or self.enabled.custom) and type(self.config.reference_build) == "string"
-        and supported_build(self.options.game_build(), self.config.reference_build)
+        and capabilities(self.options.game_build(), self.config.reference_build).inventory
         and self.options.guard(token) == true and transfer.can_transfer(token)
 end
 

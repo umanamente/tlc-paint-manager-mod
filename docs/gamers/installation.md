@@ -1,10 +1,10 @@
 # Installation, updates and removal
 
-To use the shared settings menu, rebind shortcuts and open the F1 wheel on Update 7, extract the Caretaker Kit 1.0.0 player ZIP into the game root. [Caretaker Kit on Nexus Mods](https://www.nexusmods.com/thelastcaretaker/mods/491) The mod ZIP includes its own SDK and license. For an update, extract the mod ZIP to the Win64 directory using the same mod manager or manual method you previously used.
+To use the shared settings menu, rebind shortcuts and open the F1 wheel on Update 7 or 8, extract the Caretaker Kit player ZIP into the game root. [Caretaker Kit on Nexus Mods](https://www.nexusmods.com/thelastcaretaker/mods/491) Update 8 was tested with Caretaker Kit 1.7.0. The mod ZIP includes SDK 1.4.0 and its license. For an update, extract the mod ZIP to the Win64 directory using the same mod manager or manual method you previously used.
 
 ## Requirements
 
-PaintManager targets the Windows Steam version of **The Last Caretaker**. Recipe learning, inventory transfers and paint presets support **Update 7** (build **27024100**) and build **25982825**. Existing ship and character presets can be applied on Update 7. The project uses UE4SS **3.0.1 Beta #0**, revision `527a483b`, with the loader's Lua runtime enabled. Install a compatible loader separately. [UE4SS project](https://github.com/UE4SS-RE/RE-UE4SS) · [Loader installation guide](https://docs.ue4ss.com/installation-guide.html)
+PaintManager targets the Windows Steam version of **The Last Caretaker**. Recipe learning, inventory transfers and ship and character presets support **Update 8** (0.12.0.656598, build **27464364**), **Update 7** (build **27024100**) and build **25982825**. The project uses UE4SS **3.0.1 Beta #0**, revision `527a483b`, with the loader's Lua runtime enabled. Install a compatible loader separately. [UE4SS project](https://github.com/UE4SS-RE/RE-UE4SS) · [Loader installation guide](https://docs.ue4ss.com/installation-guide.html)
 
 ## Install the release ZIP
 

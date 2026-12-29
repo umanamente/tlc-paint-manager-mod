@@ -18,6 +18,7 @@ function M.outcome(code)
 end
 
 local reasons = {
+    ["Local account library unavailable"] = "main.storage.account_unavailable",
     ["Destination has no empty slot"] = "main.reason.destination_full",
     ["Destination lacks room or weight allowance for this paint"] = "main.reason.destination_full",
     ["Your backpack needs an empty slot for the removed paint"] = "main.reason.backpack_full",
@@ -46,7 +47,7 @@ local user_reasons = {
     "main.cancel.window_closed", "main.cancel.radius_changed", "main.cancel.default",
     "main.cancel.before_start", "main.learn.window_closed", "main.settings.developer_hidden",
     "ui.error.player_unavailable", "ui.error.menu_open", "ui.error.pause_open",
-    "ui.error.viewport_small", "main.storage.build", "main.learn.build_unverified",
+    "ui.error.viewport_small", "main.preset.build_unverified", "main.storage.account_unavailable", "main.learn.build_unverified",
     "main.learn.not_eligible", "main.learn.busy", "main.preset.refresh_required",
 }
 

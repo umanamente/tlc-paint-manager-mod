@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0
+
+### Features
+
+* **compatibility:** support Update 8 and keep local paint libraries available on new builds ([72849aa](https://github.com/umanamente/tlc-paint-manager-mod/commit/72849aa85c7d7cc4f93847656b5010f3793784d0))
+
 ## 0.4.1
 
 ### Bug Fixes

@@ -1,4 +1,4 @@
--- CaretakerKitIni 1.0.0
+-- CaretakerKitIni 1.4.0
 -- SPDX-License-Identifier: MIT
 --
 -- Optional INI codec for mods using the Caretaker Kit SDK in The Last Caretaker.

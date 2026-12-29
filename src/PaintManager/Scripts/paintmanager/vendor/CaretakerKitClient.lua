@@ -1,15 +1,17 @@
--- CaretakerKitClient 1.0.0
+-- CaretakerKitClient 1.4.0
 -- SPDX-License-Identifier: MIT
 --
 -- Caretaker Kit SDK client for UE4SS mods in The Last Caretaker.
 -- Ship this file and the MIT license with your mod, under Scripts/<your_module>/vendor/.
 -- Require that copy from main.lua and call client.connect with your mod ID and version.
--- The returned handle registers actions, shortcuts, settings and menu entries. This module
--- runs the handlers in your mod's Lua state and exchanges descriptions with an installed Kit
+-- The returned handle registers actions, shortcuts, settings and menu entries.
+-- Actions support live buttonLabel, readButtonLabel(), buttonHint and confirm prompts.
+-- This module runs handlers in your mod's Lua state and exchanges descriptions with an installed Kit
 -- host. Local actions, default shortcuts and local settings also work in standalone mode.
+-- Without the host, connected clients share a collapsible install button and its local preference.
 -- Documentation: SDK/README.md and docs/developers/ in the developer archive.
 
-local CLIENT_VERSION = "1.0.0"
+local CLIENT_VERSION = "1.4.0"
 
 local PREFIX = "CaretakerKit/1/"
 local PROTOCOLS = "1"
@@ -17,8 +19,12 @@ local ASYNC_SETTINGS = "settings.1.async"
 local SCOPED_SETTINGS = "settings.1.scoped"
 local FIELD_SETTINGS = "settings.2.fields"
 local PAUSE_SETTINGS = "settings.2.pausePolling"
-local FEATURES = "actions.1.register,bindings.1.route,ui.1.registerPage,ui.1.providerValues,ui.1.rowImages,ui.1.modIcons,quickMenu.1.offer,quickMenu.1.appearance,settings.1.define,"
-    .. ASYNC_SETTINGS .. "," .. SCOPED_SETTINGS .. "," .. FIELD_SETTINGS .. "," .. PAUSE_SETTINGS
+local SLIDER_INPUT = "settings.2.sliderInput"
+local BUTTON_LABELS = "ui.1.buttonLabels"
+local BUTTON_HINTS, CONFIRM = "ui.1.buttonHints", "ui.1.actionConfirmation"
+local FEATURES = "actions.1.register,bindings.1.route,ui.1.registerPage,ui.1.providerValues,ui.1.rowImages,ui.1.modIcons,ui.1.modCategories,quickMenu.1.offer,quickMenu.1.appearance,settings.1.define,"
+    .. ASYNC_SETTINGS .. "," .. SCOPED_SETTINGS .. "," .. FIELD_SETTINGS .. "," .. PAUSE_SETTINGS .. "," .. SLIDER_INPUT
+    .. "," .. BUTTON_LABELS .. "," .. BUTTON_HINTS .. "," .. CONFIRM
 local CONTROLLER_KEYS = "bindings.1.controllerKeys"
 local MAX_RECORD = 32768
 local MAX_ACTIONS = 24
@@ -47,6 +53,13 @@ local function label(value)
     -- Windows character classes operate on individual bytes, including UTF-8 continuation bytes.
     for _, cp in utf8.codes(value) do if cp < 32 or (cp >= 127 and cp <= 159) then return end end
     return value
+end
+
+-- A broken translation must not interrupt publication or leave a blank button.
+local function buttonLabel(value)
+    if value == nil then return end
+    local ok, text = pcall(label, value)
+    if ok and text and text:find("[^ ]") then return text end
 end
 
 local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
@@ -128,6 +141,15 @@ local function modIconSource(src)
     if mime == "svg+xml" or rowImage({ src = src, alt = "" }) then return src end
 end
 
+-- Check one level of a mod-list category. A built-in category is an ID; an author's own needs a label.
+-- IDs ignore case so several mods can share a category. Keep the label's source for live translations.
+local function categoryLevel(value, builtin)
+    if builtin and identifier(value) then return { id = value:lower() } end
+    if type(value) == "table" and identifier(value.id) and label(value.label) then
+        return { id = value.id:lower(), label = label(value.label), title = value.label }
+    end
+end
+
 -- Normalize a #RRGGBB wheel color to uppercase. An invalid color returns nil.
 local function color(value)
     if type(value) == "string" and value:match("^#%x%x%x%x%x%x$") then return value:upper() end
@@ -190,6 +212,7 @@ local encode, decode = sharedRecord.encode, sharedRecord.decode
 
 local Preferences = {}
 local MAX_PREFERENCE_GROUPS, MAX_PREFERENCE_FIELDS = 8, 24
+local MAX_SLIDER_STOPS = 32
 local NULL = {}
 
 -- Check that a settings number can be stored and compared as a finite Lua number.
@@ -242,6 +265,23 @@ local function valueAllowed(field, value)
     if not field.step then return true end
     local steps = (value - (field.min or 0)) / field.step
     return finite(steps) and math.abs(steps - math.floor(steps + 0.5)) <= 1e-7
+end
+
+-- Read ui.stops and ui.editable for a range slider. Stops must ascend from min to max through allowed values.
+local function sliderOptions(field, ui)
+    if ui.stops == nil and ui.editable == nil then return true end
+    if field.widget ~= "slider" or field.options or ui.editable ~= nil and type(ui.editable) ~= "boolean" then return false end
+    field.editable = ui.editable == true
+    if ui.stops == nil then return true end
+    if type(ui.stops) ~= "table" or #ui.stops < 2 or #ui.stops > MAX_SLIDER_STOPS then return false end
+    local stops = {}
+    for index, value in ipairs(ui.stops) do
+        if not finite(value) or not valueAllowed(field, value) or index > 1 and value <= ui.stops[index-1] then return false end
+        stops[index] = valueText(value)
+    end
+    if ui.stops[1] ~= field.min or ui.stops[#ui.stops] ~= field.max then return false end
+    field.stops = table.concat(stops, ",")
+    return true
 end
 
 local function selection(field, values)
@@ -533,6 +573,184 @@ local function fileName(id)
     return id:lower() .. "~" .. string.format("%x", capitals)
 end
 
+-- Pin the winning writer's ticket with an open CRT handle. Windows rejects
+-- deletion while pinned and releases the handle if the process exits.
+local function withFileLock(path, operation)
+    if package.config:sub(1, 1) ~= "\\" then return operation() end
+    local lock = path .. ".lock"
+    local token = os.tmpname():match("([^/\\]+)$") .. tostring({}):match("%x+$")
+    local ticket = lock .. "." .. token
+    local file = io.open(ticket, "wb")
+    if not file then return nil, "settings_write_failed" end
+    local wrote = file:write(token)
+    local closed = file:close()
+    if not wrote or not closed then os.remove(ticket); return nil, "settings_write_failed" end
+    os.remove(lock) -- Recover an unpinned ticket from a terminated or interrupted writer.
+    if not os.rename(ticket, lock) then os.remove(ticket); return nil, "settings_conflict" end
+    local held = io.open(lock, "rb")
+    if not held then return nil, "settings_conflict" end
+    if held:read(#token + 1) ~= token then held:close(); return nil, "settings_conflict" end
+    local ok, result, reason = pcall(operation)
+    held:close()
+    os.remove(lock)
+    if not ok then return nil, "settings_write_failed" end
+    return result, reason
+end
+
+-- An ANSI CRT may substitute '?' when reading a Unicode environment variable.
+-- Use a Windows-generated ASCII alias when the volume provides one.
+local profileAliases = {}
+local function localProfile()
+    local root = os.getenv("LOCALAPPDATA")
+    if not root or not root:find("?", 1, true) or root:find('[\r\n"]') then return root end
+    if profileAliases[root] then return profileAliases[root] end
+    local ok, alias = pcall(function()
+        local pipe = io.popen('for %I in ("%LOCALAPPDATA%") do @echo "%~sI"', "r")
+        if not pipe then return end
+        local line = pipe:read("*l")
+        local closed = pipe:close()
+        return closed and line and line:match('^"([ -~]+)"%s*$')
+    end)
+    profileAliases[root] = ok and alias and not alias:find('[?"\r\n]') and alias or root
+    return profileAliases[root]
+end
+
+-- Windows treats case, trailing dots and DOS device names specially in path components.
+local function pathComponent(id)
+    local name = fileName(id)
+    local stem = name:match("^[^.]+")
+    if stem == "aux" or stem == "con" or stem == "prn" or stem == "nul"
+        or stem:match("^com[1-9]$") or stem:match("^lpt[1-9]$") then name = "~" .. name end
+    if name:sub(-1) == "." then name = name .. "~" end
+    return name
+end
+
+-- Directory suffixes contain only encoded IDs; quote the profile path for the shell.
+local function makeLocalDirectory(root, relative)
+    if relative ~= "host" and not relative:match("^mods/[a-z0-9_%.~%-]+$") then return false end
+    local command
+    if package.config:sub(1, 1) == "\\" then
+        if root:find('[\r\n"]') then return false end
+        local base = root:find("[%%!]") and "%LOCALAPPDATA%" or root:gsub("/", "\\")
+        local folder = '"' .. base .. '\\CaretakerKit\\' .. relative:gsub("/", "\\") .. '"'
+        command = "if not exist " .. folder .. " mkdir " .. folder
+    else
+        local folder = (root .. "/CaretakerKit/" .. relative):gsub("'", "'\\''")
+        command = "mkdir -p '" .. folder .. "'"
+    end
+    local ok, made = pcall(os.execute, command)
+    return ok and made == true
+end
+
+local function ensureLocalDirectory(root, directory, parent)
+    if os.rename(parent, parent) or makeLocalDirectory(root, directory) or os.rename(parent, parent) then
+        return true
+    end
+    return nil, "settings_write_failed"
+end
+
+-- Publish a checked copy on the destination volume while the caller holds the file lock.
+local function publishCopy(dest, bytes)
+    local temporary = dest .. ".import"
+    local file = io.open(temporary, "wb")
+    if not file then return nil, "settings_write_failed" end
+    local written = file:write(bytes)
+    local closed = file:close()
+    if not written or not closed or readFile(temporary) ~= bytes or not os.rename(temporary, dest) then
+        os.remove(temporary)
+        return nil, "settings_write_failed"
+    end
+    if readFile(dest) ~= bytes then return nil, "settings_conflict" end
+    return true
+end
+
+-- Migration is scoped to one registered group. Windows rename publishes or moves
+-- a complete file and fails if another writer has already claimed its destination.
+local function localLocation(root, directory, name, previous, valid, fallback)
+    local parent = root .. "/CaretakerKit/" .. directory
+    local path = parent .. "/" .. name
+    local checked = false
+
+    local function ensure()
+        return ensureLocalDirectory(root, directory, parent)
+    end
+    local function pair(base)
+        local files = {}
+        for _, suffix in ipairs({"", ".bak"}) do
+            local bytes, reason = readFile(base .. suffix)
+            if not bytes and reason ~= "missing" then return nil, reason end
+            files[suffix] = bytes
+        end
+        return files
+    end
+    local function sourcePair()
+        local files, reason = pair(previous)
+        if not files or next(files) or not fallback then return files, reason, previous end
+        files, reason = pair(fallback)
+        return files, reason, fallback
+    end
+    local function migrate()
+        local target, reason = pair(path)
+        if not target then return nil, reason end
+        local old, err, source = sourcePair()
+        if not old then return nil, err end
+        if next(target) and old[""] then
+            if target[""] ~= old[""] then
+                print("[CaretakerKit] Preserved both settings files: " .. source .. " and " .. path)
+            end
+            return true
+        end
+        for _, suffix in ipairs({"", ".bak"}) do
+            local bytes, dest = old[suffix], path .. suffix
+            if bytes and not target[suffix] then
+                if #bytes > MAX_RECORD then return nil, "settings_invalid_file" end
+                local ok, why = valid(bytes)
+                if not ok then return nil, why or "settings_invalid_file" end
+                if source == fallback then
+                    -- An installation-local fallback can belong to other Windows
+                    -- users and may reside on another volume. Import it read-only.
+                    local copied, reason = publishCopy(dest, bytes)
+                    if not copied then return nil, reason end
+                else
+                    local from = source .. suffix
+                    if not os.rename(from, dest) then return nil, "settings_write_failed" end
+                    if readFile(dest) ~= bytes then
+                        os.rename(dest, from)
+                        return nil, "settings_conflict"
+                    end
+                end
+            end
+        end
+        return true
+    end
+    local function prepare()
+        if checked then return true end
+        if root:find("?", 1, true) then return nil, "settings_path_unavailable" end
+        local old, reason = sourcePair()
+        if old and next(old) then
+            local ok
+            ok, reason = ensure()
+            if ok then ok, reason = withFileLock(path, migrate) end
+        end
+        if reason then
+            -- A leftover legacy file must not disable a usable new store.
+            local bytes = readFile(path) or readFile(path .. ".bak")
+            if not bytes or not valid(bytes) then return nil, reason end
+            print("[CaretakerKit] Preserved legacy settings for " .. path .. " (" .. reason .. ")")
+        end
+        checked = true
+        return true
+    end
+    local function write(operation)
+        local ok, reason = prepare()
+        if not ok then return nil, reason end
+        ok, reason = ensure()
+        if not ok then return nil, reason end
+        return withFileLock(path, operation)
+    end
+    return path, prepare, write
+end
+
 -- Build a settings group from a mod ID, group ID and schema.
 -- Validate defaults and select storage before registration.
 function Preferences.define(modId, id, spec)
@@ -560,10 +778,22 @@ function Preferences.define(modId, id, spec)
     elseif type(storage) == "table" and type(storage.read) == "function" and type(storage.apply) == "function" then
         backend = storage
     elseif storage == nil or storage == "local" then
-        local root = os.getenv("LOCALAPPDATA")
+        local root = localProfile()
         if root and root ~= "" then
-            backend = Preferences.file(root .. "/CaretakerKit-" .. fileName(modId) .. "~~" .. fileName(id) .. ".json",
-                jsonCodec(schemaVersion))
+            local codec = jsonCodec(schemaVersion)
+            local legacy = root .. "/CaretakerKit-" .. fileName(modId) .. "~~" .. fileName(id) .. ".json"
+            local path, prepare, write = localLocation(root, "mods/" .. pathComponent(modId),
+                pathComponent(id) .. ".json", legacy, codec.decode)
+            backend = Preferences.file(path, codec)
+            local read, apply = backend.read, backend.apply
+            backend.read = function()
+                local ready, reason = prepare()
+                if not ready then return nil, reason end
+                return read()
+            end
+            backend.apply = function(changes, revision)
+                return write(function() return apply(changes, revision) end)
+            end
         end
     elseif not scoped then
         return nil, "invalid_settings_storage"
@@ -631,6 +861,7 @@ function Preferences.define(modId, id, spec)
                 textarea = field.type == "string" and not field.options, quantity = field.type == "string" and not field.options}
             if not supported[field.widget] or field.multiple and field.widget ~= "checkboxes" then return nil, "invalid_settings_widget" end
         end
+        if not sliderOptions(field, ui) then return nil, "invalid_settings_widget" end
         if not valueAllowed(field, field.default) then return nil, "invalid_settings_default" end
         fields[index], byId[field.id] = field, field
     end
@@ -776,7 +1007,8 @@ end
 
 -- Build the host's settings description from a group,
 -- with ordered fields, current revision and available values.
-function Preferences.packet(group, expanded, emit, compact)
+-- Without sliderInput, sliders that use stops or typed values are published as number inputs.
+function Preferences.packet(group, expanded, sliderInput, emit, compact)
     local packet = { label = label(group.title), status = group.status, revision = group.revision, gen = group.gen,
         async = group.async and "1" or nil, scope = group.scope, storage = group.storage, persistence = group.persistence,
         textRevision = tostring(group.textRevision or 0) }
@@ -800,12 +1032,16 @@ function Preferences.packet(group, expanded, emit, compact)
         end
         local wireType = field.type
         if not expanded and wireType == "enum" and (compact or #choices > 12) then wireType = "string" end
+        local widget = field.widget
+        if not sliderInput and (field.stops or field.editable) then widget = "input" end
         local record = encode({ id = field.id, label = label(field.spec.label) or field.label, type = wireType,
             default = valueText(field.default), value = group.status == "ready" and valueText(group.values[field.id]) or nil,
             min = field.min and valueText(field.min), max = field.max and valueText(field.max), step = field.step and valueText(field.step),
             unit = label(field.spec.unit), hint = label(field.spec.shortDescription or field.spec.hint), legacyAction = field.legacyAction,
-            widget = expanded and field.widget or nil, tags = expanded and field.tags or nil,
+            widget = expanded and widget or nil, tags = expanded and field.tags or nil,
             alwaysVisible = expanded and field.spec.alwaysVisible and "1" or nil,
+            stops = expanded and sliderInput and field.stops or nil,
+            editable = expanded and sliderInput and field.editable and "1" or nil,
             language = expanded and group.languageField == field.id and "1" or nil,
             integer = expanded and field.integer and "1" or nil, multiple = expanded and field.multiple and "1" or nil,
             parts = count > 0 and count or nil, optionCount = count > 0 and #choices or nil,
@@ -1051,12 +1287,13 @@ function Entry.surface(screen, spec)
 end
 
 -- Attach the entry to the appropriate menu canvas or pause overlay
--- and return the width and height to use for its contents.
+-- and return the dimensions and position for controls that can change size.
 function Entry.place(library, state, widget)
     local canvas = state.tree.RootWidget
     if state.name == "catalog" then
-        Entry.attach(canvas, widget, -42, -286, 240, 48)
-        return 240, 48
+        local position = { X = -42, Y = -286 }
+        Entry.attach(canvas, widget, position.X, position.Y, 240, 48)
+        return 240, 48, position
     end
     if state.name == "pause" and not canvas:IsA("/Script/UMG.CanvasPanel") then
         state.entryHost = Entry.viewportHost(library, state.pc)
@@ -1064,8 +1301,9 @@ function Entry.place(library, state, widget)
         state.entryHost:SetVisibility(4) -- SelfHitTestInvisible
         canvas:SetVisibility(4)
     end
-    Entry.attach(canvas, widget, -32, -28, 278, 60, { X = 1, Y = 1 })
-    return 278, 60
+    local position = { X = -32, Y = -28 }
+    Entry.attach(canvas, widget, position.X, position.Y, 278, 60, { X = 1, Y = 1 })
+    return 278, 60, position
 end
 
 -- Pass the menu's current open state to add or remove its separate pause overlay from the viewport.
@@ -1126,6 +1364,63 @@ local function contextAllows(mode, source, ownsInput)
 end
 
 local Client = { CLIENT_VERSION = CLIENT_VERSION }
+-- Prepare one player-editable file before loading gameplay settings or connecting a host.
+-- Sources are read-only. Return the user path, or nil and a settings error.
+function Client.prepareUserFile(modId, name, options)
+    if options == nil then options = {} end
+    if not identifier(modId) or not identifier(name) or type(options) ~= "table" then
+        return nil, "invalid_settings_path"
+    end
+    -- Keep the author's filename and extension. SDK transaction sidecars share this directory.
+    local lower = name:lower()
+    local extension = lower:match("%.([^.]+)$")
+    if pathComponent(lower) ~= lower or lower:find(".lock.", 1, true)
+        or extension == "bak" or extension == "tmp" or extension == "import" or extension == "lock" then
+        return nil, "invalid_settings_path"
+    end
+    for _, key in ipairs({"legacyPath", "defaultPath"}) do
+        local source = options[key]
+        if source ~= nil and (type(source) ~= "string" or source == "" or source:find("%z")) then
+            return nil, "invalid_settings_path"
+        end
+    end
+    local root = localProfile()
+    if not root or root == "" or root:find("?", 1, true) then return nil, "settings_path_unavailable" end
+    local directory = "mods/" .. pathComponent(modId)
+    local parent = root .. "/CaretakerKit/" .. directory
+    local path = parent .. "/" .. name
+    local function readUserFile(source)
+        local bytes, reason = readFile(source)
+        if bytes and #bytes > MAX_RECORD then return nil, "settings_invalid_file" end
+        return bytes, reason
+    end
+    local current, reason = readUserFile(path)
+    if current then return path end
+    if reason ~= "missing" then return nil, reason end
+    local made, why = ensureLocalDirectory(root, directory, parent)
+    if not made then return nil, why end
+    local prepared, failure = withFileLock(path, function()
+        -- Another mod instance may have initialized the file before we acquired the lock.
+        local sources = {path, path .. ".bak"}
+        if options.legacyPath then
+            sources[#sources + 1] = options.legacyPath
+            sources[#sources + 1] = options.legacyPath .. ".bak"
+        end
+        if options.defaultPath then sources[#sources + 1] = options.defaultPath end
+        for _, source in ipairs(sources) do
+            local bytes, err = readUserFile(source)
+            if bytes then
+                if source == path then return true end
+                return publishCopy(path, bytes)
+            end
+            if err ~= "missing" then return nil, err end
+        end
+        return nil, "missing"
+    end)
+    if prepared then return path end
+    return nil, failure
+end
+
 -- Create storage for an existing file.
 -- Pass client.settingsFile(path, codec) to settings.define as spec.storage.
 -- codec.decode(bytes) returns values and a document. codec.encode(changes, document, values) returns bytes.
@@ -1137,11 +1432,11 @@ function Client.settingsFile(path, codec)
 end
 Client._menuEntry = Entry
 -- Private implementation shared with the packaged host. Consumer mods use connect().
-Client._wire = { read = read, write = write, encode = encode, decode = decode, token = token,
+Client._wire = { localProfile = localProfile, localLocation = localLocation, read = read, write = write, encode = encode, decode = decode, token = token,
     recordCodec = recordCodec, maxBytes = MAX_RECORD,
     -- Read the host's comma-separated button IDs as a set, using the maximum size of a full action page.
     pageButtons = function(ids) return words(ids, MAX_ACTIONS * (MAX_ID_BYTES + 1) - 1) end,
-    live = live, words = words, chord = chord, label = label, identifier = identifier,
+    live = live, words = words, chord = chord, label = label, buttonLabel = buttonLabel, identifier = identifier,
     controllerChord = controllerChord, version = version, protocols = PROTOCOLS, quickStyle = quickStyle, rowImage = rowImage,
     presetIcon = presetIcon, modIconSource = modIconSource,
     features = FEATURES .. "," .. CONTROLLER_KEYS, timeout = TIMEOUT, jsonValue = Preferences.jsonValue }
@@ -1152,9 +1447,9 @@ local nextGeneration = 0
 
 -- Keep the ownership key and widget marker stable across SDK releases.
 Entry.noticeOwnerKey = "missing-host-owner"
+local NOTICE_PREFERENCE = "missing-host-preference"
 local NOTICE_MARKER = "CaretakerKitMissingHostNotice_"
--- Use the game's Nexus search until the mod has a permanent page.
-local NEXUS_URL = "https://www.nexusmods.com/games/thelastcaretaker/search?keyword=CaretakerKit"
+local NEXUS_URL = "https://www.nexusmods.com/thelastcaretaker/mods/491"
 local NOTICE_GRACE = 5
 local modsRoot = modRoot and modRoot:match("^(.*)/[^/]+$")
 local notice, missingSince, checkedAt, entryMissing, noticeError
@@ -1185,7 +1480,7 @@ end
 -- Forget a notice screen by address and detach its marker and overlay when that menu disappears.
 local function dropNoticeEntry(current, address, state)
     current.screens[address] = nil
-    if state.buttonAddress then current.buttons[state.buttonAddress] = nil end
+    for _, key in ipairs(state.addresses or {}) do current.buttons[key] = nil end
     if Entry.valid(state.marker) then state.marker:RemoveFromParent() end
     if Entry.valid(state.entryHost) then state.entryHost:RemoveFromParent() end
 end
@@ -1220,14 +1515,54 @@ local function hostEntryMissing(now)
     return entryMissing
 end
 
--- Get the install button caption in the game's current language when creating or refreshing a notice.
-local function noticeLabel()
-    local captions = {de="CaretakerKit installieren", ["es-ES"]="Instalar CaretakerKit",
-        ["es-419"]="Instalar CaretakerKit", fi="Asenna CaretakerKit", fr="Installer CaretakerKit",
-        it="Installa CaretakerKit", ja="CaretakerKit をインストール", pl="Zainstaluj CaretakerKit",
-        ["pt-BR"]="Instalar CaretakerKit", ru="Установить CaretakerKit", ["sv-FI"]="Installera CaretakerKit",
-        uk="Встановити CaretakerKit", ["zh-Hans"]="安装 CaretakerKit"}
-    return captions[Entry.resolveLanguage(Entry.gameLanguage())] or "Install CaretakerKit"
+-- Standalone captions: install, collapse, restore, owning mods, other participants.
+local noticeLabels = {
+    en={"Install CaretakerKit", "Hide install button", "Show install button", "Button provided by", "Also using Kit"},
+    de={"CaretakerKit installieren", "Schaltfläche ausblenden", "Schaltfläche anzeigen", "Schaltfläche von", "Nutzen ebenfalls Kit"},
+    ["es-ES"]={"Instalar CaretakerKit", "Ocultar botón de instalación", "Mostrar botón de instalación", "Botón añadido por", "También usan Kit"},
+    fi={"Asenna CaretakerKit", "Piilota asennuspainike", "Näytä asennuspainiketta", "Painikkeen lisäsi", "Muut Kitin käyttäjät"},
+    fr={"Installer CaretakerKit", "Masquer le bouton d’installation", "Afficher le bouton d’installation", "Bouton ajouté par", "Utilisent aussi Kit"},
+    it={"Installa CaretakerKit", "Nascondi pulsante di installazione", "Mostra pulsante di installazione", "Pulsante aggiunto da", "Usano anche Kit"},
+    ja={"CaretakerKit をインストール", "インストールボタンを隠す", "インストールボタンを表示", "ボタンを追加した MOD", "Kit を使う他の MOD"},
+    pl={"Zainstaluj CaretakerKit", "Ukryj przycisk instalacji", "Pokaż przycisk instalacji", "Przycisk dodany przez", "Inne mody używające Kit"},
+    ["pt-BR"]={"Instalar CaretakerKit", "Ocultar botão de instalação", "Mostrar botão de instalação", "Botão adicionado por", "Também usam Kit"},
+    ru={"Установить CaretakerKit", "Свернуть кнопку установки", "Развернуть кнопку установки", "Источник кнопки", "Также используют Kit"},
+    ["sv-FI"]={"Installera CaretakerKit", "Dölj installationsknappen", "Visa installationsknappen", "Knappen lades till av", "Använder också Kit"},
+    uk={"Встановити CaretakerKit", "Згорнути кнопку встановлення", "Розгорнути кнопку встановлення", "Джерело кнопки", "Також використовують Kit"},
+    ["zh-Hans"]={"安装 CaretakerKit", "隐藏安装按钮", "显示安装按钮", "添加此按钮的模组", "也在使用 Kit 的模组"},
+}
+noticeLabels["es-419"] = noticeLabels["es-ES"]
+
+-- The client roster is live even without a host. Only this SDK copy knows which
+-- registrations supplied the button. Older peers may publish only a mod ID.
+local function noticeRoster()
+    local own, others, names = {}, {}, {}
+    for id, mod in pairs(mods) do
+        if mod.active then own[id] = mod.name or id end
+    end
+    for id, owner in pairs(read("roster") or {}) do
+        if not own[id] and identifier(id) then
+            local peer = read("client/" .. id)
+            if peer and peer.owner == owner and live(peer) then others[id] = label(peer.modName) or id end
+        end
+    end
+    for _, group in ipairs({ own, others }) do
+        for _, name in pairs(group) do names[name] = (names[name] or 0) + 1 end
+    end
+    local function sorted(group)
+        local rows = {}
+        for id, name in pairs(group) do
+            rows[#rows + 1] = names[name] > 1 and (name .. " (" .. id .. ")") or name
+        end
+        table.sort(rows, function(a, b)
+            local x, y = a:lower(), b:lower()
+            return x < y or (x == y and a < b)
+        end)
+        return rows
+    end
+    own, others = sorted(own), sorted(others)
+    return { first = own[1] or others[1], count = #own + #others,
+        own = table.concat(own, "\n"), others = table.concat(others, "\n") }
 end
 
 -- Log a notice failure when its text differs from the last one,
@@ -1240,12 +1575,51 @@ local function reportNoticeError(err)
     end
 end
 
+-- Read once per owner and write only on an explicit toggle. The session record
+-- keeps the choice across map loads and owner changes even on a read-only profile.
+local function noticeFile(collapsed)
+    local root = localProfile()
+    if not root or root == "" or root:find("?", 1, true) then return nil, "settings_path_unavailable" end
+    local directory = root .. "/CaretakerKit/host"
+    local path = directory .. "/install-notice.json"
+    local file = Preferences.file(path, jsonCodec(1))
+    if collapsed == nil then
+        local values, reason = file.read()
+        if not values then return nil, reason end
+        return values.collapsed == true
+    end
+    local ready, reason = ensureLocalDirectory(root, "host", directory)
+    if not ready then return nil, reason end
+    return withFileLock(path, function()
+        local values, revision = file.read()
+        if not values then return nil, revision end
+        return file.apply({ collapsed = collapsed }, revision)
+    end)
+end
+
+local function noticePreference(collapsed)
+    if collapsed == nil then
+        local session = read(NOTICE_PREFERENCE)
+        if session and session.collapsed then return session.collapsed == "1" end
+    else
+        write(NOTICE_PREFERENCE, { collapsed = collapsed and "1" or "0" })
+    end
+    local ok, result, reason = pcall(noticeFile, collapsed)
+    if not ok or result == nil then reportNoticeError(ok and reason or result) end
+    return ok and result == true
+end
+
 local noticeFace = { R = .055, G = .106, B = .125, A = 1 }
 local noticeText = { R = .93, G = .95, B = .92, A = 1 }
 local noticeAccent = { R = 1, G = .75, B = .44, A = 1 }
 local noticeFrame = { R = .83, G = .63, B = .39, A = 1 }
 local topLeft, center = { X = 0, Y = 0 }, { X = .5, Y = .5 }
 local noPadding = { Left = 0, Right = 0, Top = 0, Bottom = 0 }
+local TOGGLE_SIZE, TOGGLE_GAP = 32, 8
+local INSTALL_HEIGHT, SUMMARY_HEIGHT = 46, 32
+local NOTICE_HEIGHT = INSTALL_HEIGHT + SUMMARY_HEIGHT
+local noticePanel = { R = .019, G = .043, B = .053, A = 1 }
+local noticeMuted = { R = .58, G = .84, B = .83, A = 1 }
 
 -- Construct a uniquely named, transient UMG widget in this menu's widget tree for the install notice.
 local function noticeWidget(current, state, name)
@@ -1259,9 +1633,76 @@ local function noticeWidget(current, state, name)
     return widget
 end
 
--- Style the install button and draw its warning icon
--- and border using the dimensions returned by Entry.place.
-local function styleNotice(current, state, widget, width, height)
+-- Keep all three controls stationary. The list grows up from the title and
+-- pause menus, or down from the catalog where the entry is near the top.
+local function layoutNotice(state, collapsed)
+    local down = state.name == "catalog"
+    local open = not collapsed and state.open
+    local extra = open and (state.listHeight + 6) or 0
+    local y = down and 0 or extra
+    local inset = (NOTICE_HEIGHT - TOGGLE_SIZE) / 2
+    local base = state.origin.Y - (down and 24 or 0)
+    if collapsed then base = base + (down and inset or -inset) end
+    state.marker.Slot:SetPosition({ X = state.origin.X, Y = base })
+    state.marker.Slot:SetSize({ X = collapsed and TOGGLE_SIZE or state.width,
+        Y = collapsed and TOGGLE_SIZE or NOTICE_HEIGHT + extra })
+    state.toggle.Slot:SetPosition({ X = 0, Y = collapsed and 0 or y + inset })
+    state.body.Slot:SetPosition({ X = 0, Y = y })
+    state.summary.Slot:SetPosition({ X = 0, Y = y + INSTALL_HEIGHT })
+    state.details.Slot:SetPosition({ X = 0, Y = down and NOTICE_HEIGHT + 6 or 0 })
+    state.details:SetVisibility(open and 0 or 1)
+    state.chevron:SetRenderTransformAngle((not not open) == down and 0 or 180)
+    if collapsed and (state.button.Button:HasUserFocus(state.pc) or state.summary.Button:HasUserFocus(state.pc)) then
+        state.toggle.Button:SetUserFocus(state.pc)
+    end
+    state.body:SetVisibility(collapsed and 1 or 4) -- Collapsed / SelfHitTestInvisible
+    state.summary:SetVisibility(collapsed and 1 or 0)
+    state.cross:SetVisibility(collapsed and 1 or 3)
+    state.arrows:SetVisibility(collapsed and 3 or 1)
+    state.toggle.Button:SetToolTipText(FText(state.labels[collapsed and 3 or 2]))
+end
+
+local function noticeTextStyle(text, size, color, wrap)
+    local font = text.Font
+    font.Size = size
+    text:SetFont(font)
+    text:SetColorAndOpacity(Entry.slateColor(color))
+    text:SetAutoWrapText(wrap)
+end
+
+-- Reuse the same text blocks so a heartbeat never resets the player's scroll position.
+local function syncNotice(current, state)
+    local labels, roster = current.labels, current.roster
+    state.labels, state.roster = labels, roster
+    state.button.Text = labels[1]
+    state.button.ButtonText:SetText(FText(labels[1]))
+    state.summary.Text = roster.first
+    state.summary.ButtonText:SetText(FText(roster.first))
+    state.summary.Button:SetToolTipText(FText(labels[4] .. "\n" .. roster.own))
+    state.count:SetText(FText(roster.count > 1 and ("+" .. (roster.count - 1)) or ""))
+    state.ownerTitle:SetText(FText(labels[4]))
+    state.owners:SetText(FText(roster.own))
+    state.otherTitle:SetText(FText(labels[5]))
+    state.others:SetText(FText(roster.others))
+    local more = roster.others ~= ""
+    state.otherTitle:SetVisibility(more and 3 or 1)
+    state.others:SetVisibility(more and 3 or 1)
+    state.listHeight = math.min(210, (more and 78 or 46) + 24 * roster.count)
+    state.details.Slot:SetSize({ X = state.bodyWidth, Y = state.listHeight })
+    layoutNotice(state, current.collapsed)
+end
+
+local function styleNoticeButton(button, framed)
+    local style = button.WidgetStyle
+    Entry.rounded(style.Normal, noticeFace, 6, framed and noticeFrame, framed and 1)
+    Entry.rounded(style.Hovered, { R = .09, G = .16, B = .18, A = 1 }, 6, framed and noticeAccent, framed and 2)
+    Entry.rounded(style.Pressed, { R = .04, G = .08, B = .10, A = 1 }, 6, framed and noticeAccent, framed and 2)
+    style.NormalPadding, style.PressedPadding = noPadding, noPadding
+    button:SetBackgroundColor({ R = 1, G = 1, B = 1, A = 1 })
+end
+
+-- Draw both symbols with Slate brushes so the native font needs no special glyphs.
+local function styleNotice(current, state, width, height)
     -- Draw one rounded line segment on the supplied canvas.
     -- Position its center at x, y and rotate it by angle degrees.
     local function stroke(canvas, x, y, length, thickness, angle, color)
@@ -1276,13 +1717,13 @@ local function styleNotice(current, state, widget, width, height)
     local spacing = (width - 24) / (columns - 1)
     for column = 1, columns do
         local x = 12 + (column - 1) * spacing
-        stroke(state.marker, x, 1, 9, 1.5, 0, noticeFrame)
-        stroke(state.marker, x, height - 1, 9, 1.5, 0, noticeFrame)
+        stroke(state.body, x, 1, 9, 1.5, 0, noticeFrame)
+        stroke(state.body, x, height - 1, 9, 1.5, 0, noticeFrame)
     end
     for row = 1, 3 do
         local y = row * height / 4
-        stroke(state.marker, 1, y, 7, 1.5, 90, noticeFrame)
-        stroke(state.marker, width - 1, y, 7, 1.5, 90, noticeFrame)
+        stroke(state.body, 1, y, 7, 1.5, 90, noticeFrame)
+        stroke(state.body, width - 1, y, 7, 1.5, 90, noticeFrame)
     end
 
     local icon = noticeWidget(current, state, "CanvasPanel")
@@ -1292,13 +1733,8 @@ local function styleNotice(current, state, widget, width, height)
     stroke(icon, 12, 11.5, 5.5, 2, 90, noticeAccent)
     stroke(icon, 12, 17, 2.2, 2.2, 0, noticeAccent)
 
-    local button, label = widget.Button, widget.ButtonText
-    local style = button.WidgetStyle
-    Entry.rounded(style.Normal, noticeFace, 6)
-    Entry.rounded(style.Hovered, { R = .09, G = .16, B = .18, A = 1 }, 6)
-    Entry.rounded(style.Pressed, { R = .04, G = .08, B = .10, A = 1 }, 6)
-    style.NormalPadding, style.PressedPadding = noPadding, noPadding
-    button:SetBackgroundColor({ R = 1, G = 1, B = 1, A = 1 })
+    local button, label = state.button.Button, state.button.ButtonText
+    styleNoticeButton(button)
 
     local iconSize = noticeWidget(current, state, "SizeBox")
     iconSize:SetWidthOverride(24)
@@ -1320,9 +1756,68 @@ local function styleNotice(current, state, widget, width, height)
     row.Slot:SetPadding({ Left = 13, Right = 13, Top = 0, Bottom = 0 })
     row.Slot:SetHorizontalAlignment(1)
     row.Slot:SetVerticalAlignment(2)
+
+    -- A separate native button opens the roster without activating the Nexus link.
+    local summary = state.summary.Button
+    styleNoticeButton(summary)
+    Entry.rounded(summary.WidgetStyle.Normal, noticePanel, 5)
+    local strip = noticeWidget(current, state, "CanvasPanel")
+    summary:SetContent(strip)
+    strip.Slot:SetPadding(noPadding)
+    strip.Slot:SetHorizontalAlignment(0)
+    strip.Slot:SetVerticalAlignment(0)
+    local name = state.summary.ButtonText
+    noticeTextStyle(name, 13, noticeMuted, false)
+    name:SetTextOverflowPolicy(1)
+    name:SetClipping(1)
+    name:SetJustification(0)
+    Entry.attach(strip, name, 14, 5, width - 89, 23, topLeft)
+    state.count = noticeWidget(current, state, "TextBlock")
+    noticeTextStyle(state.count, 13, noticeAccent, false)
+    state.count:SetJustification(2)
+    Entry.attach(strip, state.count, width - 72, 5, 34, 23, topLeft)
+    state.chevron = noticeWidget(current, state, "CanvasPanel")
+    Entry.attach(strip, state.chevron, width - 20, 16, 16, 16, topLeft, center)
+    stroke(state.chevron, 5, 8, 9, 2, -45, noticeMuted)
+    stroke(state.chevron, 11, 8, 9, 2, 45, noticeMuted)
+
+    state.details = noticeWidget(current, state, "Border")
+    Entry.rounded(state.details.Background, noticePanel, 6, noticeMuted, 1)
+    state.details:SetPadding({ Left = 14, Right = 10, Top = 10, Bottom = 10 })
+    Entry.attach(state.marker, state.details, 0, 0, width, 1, topLeft)
+    local scroll = noticeWidget(current, state, "ScrollBox")
+    scroll:SetVisibility(0)
+    state.details:SetContent(scroll)
+    local function lines(title, top)
+        local text = noticeWidget(current, state, "TextBlock")
+        noticeTextStyle(text, title and 12 or 14, title and noticeAccent or noticeText, true)
+        scroll:AddChild(text):SetPadding({ Left = 0, Right = 4, Top = top, Bottom = 0 })
+        return text
+    end
+    state.ownerTitle, state.owners = lines(true, 0), lines(false, 3)
+    state.otherTitle, state.others = lines(true, 10), lines(false, 3)
+
+    local toggle = state.toggle.Button
+    styleNoticeButton(toggle, true)
+    local glyph = noticeWidget(current, state, "CanvasPanel")
+    toggle:SetContent(glyph)
+    glyph.Slot:SetPadding(noPadding)
+    glyph.Slot:SetHorizontalAlignment(0)
+    glyph.Slot:SetVerticalAlignment(0)
+    local function layer()
+        local canvas = noticeWidget(current, state, "CanvasPanel")
+        Entry.attach(glyph, canvas, 0, 0, TOGGLE_SIZE, TOGGLE_SIZE, center)
+        return canvas
+    end
+    state.cross, state.arrows = layer(), layer()
+    for _, angle in ipairs({-45, 45}) do stroke(state.cross, 16, 16, 17, 2, angle, noticeText) end
+    for _, x in ipairs({12, 20}) do
+        stroke(state.arrows, x, 13, 10, 2.5, -45, noticeAccent)
+        stroke(state.arrows, x, 19, 10, 2.5, 45, noticeAccent)
+    end
 end
 
--- Add a marked install button to this menu and associate its address with the shared click hook.
+-- One marker owns all controls, so the host and older clients can remove them together.
 local function attachNotice(current, state)
     if not current.hookPre then
         current.library = StaticFindObject("/Script/UMG.Default__WidgetBlueprintLibrary")
@@ -1343,30 +1838,50 @@ local function attachNotice(current, state)
         FName(NOTICE_MARKER .. current.owner .. "_" .. current.serial), EObjectFlags.RF_Transient)
     assert(Entry.valid(state.marker), "notice canvas creation failed")
     state.marker:SetVisibility(4) -- SelfHitTestInvisible
-    local width, height = Entry.place(current.library, state, state.marker)
-    local caption = noticeLabel()
-    local button = Entry.button(current.library, current.buttonClass, state, caption)
-    Entry.attach(state.marker, button, 0, 0, width, height, topLeft)
-    styleNotice(current, state, button, width, height)
-    state.button = button
-    state.buttonAddress = button:GetAddress()
-    state.caption = caption
-    current.buttons[state.buttonAddress] = state
+    local width, _, origin = Entry.place(current.library, state, state.marker)
+    state.width, state.bodyWidth, state.origin = width + TOGGLE_GAP + TOGGLE_SIZE, width, origin
+    if state.name == "catalog" then state.marker.Slot:SetAlignment({ X = 1, Y = 0 }) end
+    state.body = noticeWidget(current, state, "CanvasPanel")
+    Entry.attach(state.marker, state.body, 0, 0, width, INSTALL_HEIGHT, topLeft)
+    state.addresses = {}
+    local function control(action, text)
+        local widget = Entry.button(current.library, current.buttonClass, state, text)
+        local address = widget:GetAddress()
+        state.addresses[#state.addresses + 1] = address
+        current.buttons[address] = { state = state, address = address, action = action }
+        return widget
+    end
+    state.button = control("install", current.labels[1])
+    state.toggle = control("toggle", "")
+    state.summary = control("list", current.roster.first)
+    Entry.attach(state.body, state.button, 0, 0, width, INSTALL_HEIGHT, topLeft)
+    Entry.attach(state.marker, state.toggle, 0, 0, TOGGLE_SIZE, TOGGLE_SIZE, { X = 1, Y = 0 })
+    Entry.attach(state.marker, state.summary, 0, 0, width, SUMMARY_HEIGHT, topLeft)
+    styleNotice(current, state, width, INSTALL_HEIGHT)
+    syncNotice(current, state)
 end
 
 -- Refresh notice captions, remove expired screens and attach
 -- buttons to newly discovered menus for the current owner.
 local function scanNotices(current)
-    local caption = noticeLabel()
+    current.labels = noticeLabels[Entry.resolveLanguage(Entry.gameLanguage())] or noticeLabels.en
+    local checked
+    local function refreshRoster()
+        if checked then return end
+        checked = true
+        local rows = noticeRoster()
+        local last = current.roster
+        if not last or rows.own ~= last.own or rows.others ~= last.others then current.roster = rows end
+    end
     for address, state in pairs(current.screens) do
         if not Entry.valid(state.screen) or not Entry.valid(state.button) or not Entry.valid(state.marker)
+            or not Entry.valid(state.toggle) or not Entry.valid(state.body) or not Entry.valid(state.summary)
             or not Entry.valid(state.marker:GetParent())
             or (state.name == "title" and Entry.visible(state.screen.ModsBtn)) then
             dropNoticeEntry(current, address, state)
-        elseif state.caption ~= caption then
-            state.caption = caption
-            state.button.Text = caption
-            state.button.ButtonText:SetText(FText(caption))
+        else
+            if not current.collapsed and Entry.active(state) then refreshRoster() end
+            if state.labels ~= current.labels or state.roster ~= current.roster then syncNotice(current, state) end
         end
     end
     for _, spec in ipairs(Entry.screens) do
@@ -1377,6 +1892,7 @@ local function scanNotices(current)
                 if state then
                     local address = screen:GetAddress()
                     current.screens[address] = state
+                    refreshRoster()
                     local ok, err = pcall(attachNotice, current, state)
                     if not ok then
                         dropNoticeEntry(current, address, state)
@@ -1388,8 +1904,25 @@ local function scanNotices(current)
     end
 end
 
--- Run on the game thread to maintain a single install notice across client copies. After a confirmed click,
--- recheck ownership and host availability before opening the game's Nexus Mods search.
+-- Releases use numeric major.minor.patch. A live owner from before the toggle
+-- has no clientVersion. Equal versions keep the existing owner.
+local function newerNoticeClient(other)
+    if other == CLIENT_VERSION then return false end
+    if not version(other) then return true end
+    local mine, theirs = CLIENT_VERSION:gmatch("%d+"), other:gmatch("%d+")
+    for _ = 1, 3 do
+        local a, b = tonumber(mine()), tonumber(theirs())
+        if a ~= b then return a > b end
+    end
+    return false
+end
+
+local function publishNoticeOwner(id, now)
+    return write(Entry.noticeOwnerKey, { owner = id, time = now, clientVersion = CLIENT_VERSION })
+end
+
+-- All contenders run on the game thread. Publish and verify the new claim
+-- before detaching the previous owner's marker, including its pause overlay.
 local function pumpNotice()
     if loading or not next(mods) or not modsRoot or hostLive() then
         missingSince = nil
@@ -1398,26 +1931,25 @@ local function pumpNotice()
     end
     local now = os.time()
     missingSince = missingSince or now
-    if now - missingSince < NOTICE_GRACE or not hostEntryMissing(now) then
+    local owner = read(Entry.noticeOwnerKey)
+    -- A client that already owns the button has waited through the grace period.
+    if (now - missingSince < NOTICE_GRACE and not live(owner)) or not hostEntryMissing(now) then
         stopNotice()
         return
     end
 
-    -- Claim and UI changes run without yielding on the game thread.
-    local owner = read(Entry.noticeOwnerKey)
     if notice and (not owner or notice.owner ~= owner.owner) then stopNotice() end
     if not notice then
-        if live(owner) or type(FindAllOf) ~= "function" then return end
+        if type(FindAllOf) ~= "function" or (live(owner) and not newerNoticeClient(owner.clientVersion)) then return end
         local id = token()
-        if not id then return end
+        if not id or not publishNoticeOwner(id, now) then return end
+        local claim = read(Entry.noticeOwnerKey)
+        if not claim or claim.owner ~= id then return end
         if owner and owner.owner then Entry.removeNotices() end
-        if not write(Entry.noticeOwnerKey, { owner = id, time = now }) then return end
-        owner = read(Entry.noticeOwnerKey)
-        if not owner or owner.owner ~= id then return end
-        notice = { owner = id, screens = {}, buttons = {}, serial = 0 }
+        notice = { owner = id, screens = {}, buttons = {}, serial = 0, collapsed = noticePreference() }
     end
     if notice.lastScan ~= now then
-        if not write(Entry.noticeOwnerKey, { owner = notice.owner, time = now }) then
+        if notice.lastScan and not publishNoticeOwner(notice.owner, now) then
             stopNotice()
             return
         end
@@ -1428,15 +1960,29 @@ local function pumpNotice()
 
     local clicked = notice.clicked
     notice.clicked = nil
-    if clicked and notice.buttons[clicked.buttonAddress] == clicked and Entry.active(clicked)
-        and notice.lastLaunch ~= now then
-        local latest = read(Entry.noticeOwnerKey)
-        if latest and latest.owner == notice.owner and not hostLive() then
-            notice.lastLaunch = now
-            local system = StaticFindObject("/Script/Engine.Default__KismetSystemLibrary")
-            assert(Entry.valid(system), "browser launcher unavailable")
-            system:LaunchURL(NEXUS_URL)
+    if not clicked or notice.buttons[clicked.address] ~= clicked or not Entry.active(clicked.state)
+        or not Entry.valid(clicked.state.marker) or not Entry.valid(clicked.state.marker:GetParent()) then return end
+    local latest = read(Entry.noticeOwnerKey)
+    if not latest or latest.owner ~= notice.owner or hostLive() then return end
+    if clicked.action == "toggle" then
+        notice.collapsed = not notice.collapsed
+        if not notice.collapsed then notice.roster = noticeRoster() end
+        for _, state in pairs(notice.screens) do
+            state.open = false
+            syncNotice(notice, state)
         end
+        noticePreference(notice.collapsed)
+    elseif notice.collapsed then
+        return
+    elseif clicked.action == "list" then
+        local state = clicked.state
+        state.open = not state.open
+        layoutNotice(state, false)
+    elseif clicked.action == "install" and notice.lastLaunch ~= now then
+        notice.lastLaunch = now
+        local system = StaticFindObject("/Script/Engine.Default__KismetSystemLibrary")
+        assert(Entry.valid(system), "browser launcher unavailable")
+        system:LaunchURL(NEXUS_URL)
     end
 end
 
@@ -1445,13 +1991,175 @@ local function log(state, message)
     print("[CaretakerKitClient " .. state.id .. "] " .. message .. "\n")
 end
 
+-- Construct an Unreal FKey from its engine name for controller input queries.
+local function nativeKey(name)
+    return { KeyName = FName(name, EFindName.FNAME_Find) }
+end
+
+-- A confirmation started from gameplay belongs to the embedded SDK. Even a standalone
+-- shortcut or a command sent by an earlier host must pass through the same guard.
+local Confirmation = { key = "action-confirmation", seconds = 10 }
+function Client._wire.confirming()
+    return Confirmation.active ~= nil or live(read(Confirmation.key))
+end
+
+local confirmKeys = {
+    en={"Confirm","Cancel"}, de={"Bestätigen","Abbrechen"}, ["es-ES"]={"Confirmar","Cancelar"},
+    fi={"Vahvista","Peruuta"}, fr={"Confirmer","Annuler"}, it={"Conferma","Annulla"},
+    ja={"確認","キャンセル"}, pl={"Potwierdź","Anuluj"}, ["pt-BR"]={"Confirmar","Cancelar"},
+    ru={"Подтвердить","Отмена"}, ["sv-FI"]={"Bekräfta","Avbryt"}, uk={"Підтвердити","Скасувати"},
+    ["zh-Hans"]={"确认","取消"},
+}
+confirmKeys["es-419"] = confirmKeys["es-ES"]
+
+-- Reuse the game's empty HUD widget and the wheel's input blocking pattern.
+-- No cursor, focus or pause changes need to be undone on cancellation.
+function Confirmation.show(p)
+    local pc = p.pc
+    local host = Entry.viewportHost(StaticFindObject("/Script/UMG.Default__WidgetBlueprintLibrary"), pc)
+    p.host, p.tree, p.serial = host, host.WidgetTree, 0
+    local border = noticeWidget(p, p, "Border")
+    Entry.rounded(border.Background, noticeFace, 10, noticeFrame, 2)
+    border:SetPadding({Left=24, Right=24, Top=16, Bottom=16})
+    local panel = noticeWidget(p, p, "VerticalBox")
+    border:SetContent(panel)
+    panel.Slot:SetVerticalAlignment(2)
+    local function line(text, size, color)
+        local node = noticeWidget(p, p, "TextBlock")
+        local font = node.Font
+        font.Size = size
+        node:SetFont(font)
+        node:SetJustification(1)
+        node:SetAutoWrapText(true)
+        node:SetColorAndOpacity(Entry.slateColor(color))
+        node:SetText(FText(text))
+        panel:AddChild(node):SetPadding({Left=0, Right=0, Top=5, Bottom=5})
+        return node
+    end
+    line(p.title, 18, noticeText)
+    if p.question then line(p.question, 16, noticeAccent) end
+    local keys = confirmKeys[Entry.resolveLanguage(Entry.gameLanguage())] or confirmKeys.en
+    p.legend = "[Enter / A]  " .. keys[1] .. "      [Esc / B]  " .. keys[2] .. "      "
+    p.timer = line(p.legend .. Confirmation.seconds, 14, noticeText)
+    Entry.attach(p.tree.RootWidget, border, 0, 0, 630, 282, center)
+    host:SetVisibility(3)
+    if not Entry.valid(host.InputComponent) then
+        local class = StaticFindObject("/Script/EnhancedInput.EnhancedInputComponent")
+        if not Entry.valid(class) then class = StaticFindObject("/Script/Engine.InputComponent") end
+        host.InputComponent = StaticConstructObject(class, pc, FName("CaretakerKitConfirm_" .. p.owner), EObjectFlags.RF_Transient)
+        assert(Entry.valid(host.InputComponent))
+    end
+    host:SetInputActionPriority(2147483647)
+    host:SetInputActionBlocking(true)
+    host:RegisterInputComponent()
+    host:AddToViewport(9802)
+    assert(host:IsInViewport())
+end
+
+function Confirmation.hide(p)
+    if Entry.valid(p.host) then
+        pcall(function() p.host:UnregisterInputComponent() end)
+        pcall(function() p.host:RemoveFromParent() end)
+    end
+end
+
+function Confirmation.finish(accepted, reason)
+    local p = Confirmation.active
+    if not p then return end
+    Confirmation.active = nil
+    local lease = read(Confirmation.key)
+    if lease and lease.owner == p.owner then write(Confirmation.key) end
+    if type(IsInGameThread) == "function" and not IsInGameThread() and type(ExecuteInGameThread) == "function" then
+        ExecuteInGameThread(function() Confirmation.hide(p) end)
+    else
+        Confirmation.hide(p)
+    end
+    if p.state.active then p.done(accepted, reason or "cancelled") end
+end
+
+function Confirmation.begin(state, action, source, done)
+    local pc = FindFirstOf("VoyagePlayerController")
+    if not contextAllows("gameplay", "quickMenu") or not valid(pc.PlayerInput) then
+        return nil, "confirmation_unavailable"
+    end
+    local now, owner = os.time(), token()
+    if not owner then return nil, "confirmation_unavailable" end
+    local binding = source == "hotkey" and state.bindings[action.id]
+    local p = {state=state, action=action, session=state.session, owner=owner, done=done,
+        command=(source == "quickMenu" or source == "menu") and tostring(state.lastCommand) or nil,
+        title=label(action.title) or action.label, question=buttonLabel(action.confirm),
+        pc=pc, pawn=pc.Pawn:GetAddress(), started=now, updated=now,
+        binding=binding, chord=binding and binding.effective}
+    if not write(Confirmation.key, {owner=owner, time=now}) then return nil, "confirmation_unavailable" end
+    Confirmation.active = p
+    local ok, err = pcall(Confirmation.show, p)
+    if not ok then
+        log(state, "confirmation: " .. tostring(err))
+        p.done = function() end
+        Confirmation.finish(false)
+        return nil, "confirmation_unavailable"
+    end
+    return true, "confirmation_pending"
+end
+
+-- Wait for a neutral frame, then a fresh confirm edge and its release. The
+-- shortcut, wheel release and controller repeat cannot accept their own prompt.
+function Confirmation.sample()
+    local p = Confirmation.active
+    if not p then return end
+    local state, pc, now = p.state, p.pc, os.time()
+    local remaining = p.started + Confirmation.seconds - now
+    local lease = read(Confirmation.key)
+    local player = FindFirstOf("VoyagePlayerController")
+    if loading or not state.active or state.collision or state.session ~= p.session
+        or state.actions[p.action.id] ~= p.action or now < p.started or remaining <= 0
+        or not lease or lease.owner ~= p.owner or not live(lease)
+        or not Entry.valid(p.host) or not p.host:IsInViewport() or not valid(pc) or not valid(pc.Pawn)
+        or not valid(player) or player:GetAddress() ~= pc:GetAddress()
+        or pc.Pawn:GetAddress() ~= p.pawn or not valid(pc.PlayerInput) or pc.bShowMouseCursor
+        or not pc:IsLocalController() or StaticFindObject("/Script/Engine.Default__GameplayStatics"):IsGamePaused(pc)
+        or (p.binding and (state.bindings[p.action.id] ~= p.binding or p.binding.effective ~= p.chord)) then
+        return Confirmation.finish(false)
+    end
+    if now ~= p.updated then
+        if not write(Confirmation.key, {owner=p.owner, time=now}) then return Confirmation.finish(false) end
+        p.updated = now
+        p.timer:SetText(FText(p.legend .. remaining))
+    end
+    local function pressed(name)
+        local key = nativeKey(name)
+        return pc:IsInputKeyDown(key) or pc:WasInputKeyJustPressed(key)
+    end
+    if pressed("Escape") or pressed("Gamepad_FaceButton_Right") or pressed("Tab") then
+        return Confirmation.finish(false)
+    end
+    if pressed("Enter") or pressed("Gamepad_FaceButton_Bottom") then
+        if p.ready then p.accepting = true end
+    elseif p.accepting then
+        -- The host can cancel a queued command before the next client poll.
+        if p.session then
+            local host = read("host")
+            if not live(host) or host.session ~= p.session then return Confirmation.finish(false) end
+        end
+        if p.command then
+            local command = read("command/" .. state.id)
+            if not command or command.seq ~= p.command or command.owner ~= state.owner
+                or command.session ~= p.session or command.gen ~= p.action.gen then return Confirmation.finish(false) end
+        end
+        return Confirmation.finish(true)
+    else
+        p.ready = true
+    end
+end
+
 -- Dispatch an action from the given source.
 -- Check its registration, input context and canRun(event) before calling run(event).
 -- Returns true on success or nil and the reason the action could not run.
-local function invoke(state, action, source, session)
+local function invoke(state, action, source, session, confirmed, reply)
     if not state.active or loading or not action or state.actions[action.id] ~= action then
         return nil, "stale_action"
     end
+    if Client._wire.confirming() then return nil, "confirmation_busy" end
     local ok, allowed = pcall(contextAllows, action.context, source, action.ownsInput)
     if not ok or not allowed then return nil, "input_context_unavailable" end
     local context = { source = source, session = session, actionId = state.id .. "/" .. action.id }
@@ -1459,6 +2167,18 @@ local function invoke(state, action, source, session)
         local checked, available, reason = pcall(action.canRun, context)
         if not checked then log(state, tostring(available)); return nil, "availability_error" end
         if available ~= true then return nil, label(reason) or "action_unavailable" end
+    end
+    if action.confirm and not confirmed then
+        if source == "menu" and state.features[CONFIRM] then return nil, "confirmation_required" end
+        local function finish(accepted, reason)
+            local ran
+            if accepted then ran, reason = invoke(state, action, source, session, true) end
+            if reply then reply(ran and "ok" or reason)
+            elseif not ran and reason ~= "cancelled" then log(state, action.id .. ": " .. tostring(reason)) end
+        end
+        local started, queued, reason = pcall(Confirmation.begin, state, action, source, finish)
+        if not started then return nil, "confirmation_unavailable" end
+        return queued, reason
     end
     local ran, result, reason = pcall(action.run, context)
     if not ran then log(state, tostring(result)); return nil, "handler_error" end
@@ -1474,6 +2194,7 @@ end
 
 -- Queue a shortcut and the current action object so dispatch can detect a later rebind or replacement.
 local function enqueuePress(state, id, name)
+    if Confirmation.active then return end
     if #state.presses < 16 and state.actions[id] then
         state.presses[#state.presses + 1] = { chord = name, id = id, action = state.actions[id] }
     end
@@ -1503,11 +2224,6 @@ local function installPhysical(name)
     if not ok then return nil, "key_registration_failed" end
     physical[name] = true
     return true
-end
-
--- Construct an Unreal FKey from its engine name for controller input queries.
-local function nativeKey(name)
-    return { KeyName = FName(name, EFindName.FNAME_Find) }
 end
 
 -- Sample rebound keys once per frame.
@@ -1688,6 +2404,15 @@ local function clearPreferences(state, groupId)
     end
 end
 
+-- Keep the last sampled reference for language previews. Never poll mod code for a draft.
+local function actionText(fields, id, action)
+    fields["b." .. id] = buttonLabel(action.sampledButton) or buttonLabel(action.buttonLabel)
+    fields["h." .. id] = buttonLabel(action.buttonHint)
+    if action.confirm and action.confirm ~= true then
+        fields["c." .. id] = buttonLabel(action.confirm)
+    end
+end
+
 -- Advertise this mod's declarations, requested features and lease to the target host session.
 -- Write referenced settings and images before publishing the client record that points to them.
 local function publish(state, target)
@@ -1709,17 +2434,31 @@ local function publish(state, target)
             fields.iconRevision = icon.revision
         end
     end
+    local category = state.category
+    if category then
+        requested["ui.1.modCategories"] = true
+        fields.category, fields.categoryLabel = category.id, label(category.title) or category.label
+        local nested = category.nested
+        if nested then
+            fields.subcategory, fields.subcategoryLabel = nested.id, label(nested.title) or nested.label
+        end
+    end
     for id, action in pairs(state.actions) do
         local binding = state.bindings[id]
         requested["actions.1.register"] = true
         if binding then requested["bindings.1.route"] = true end
         if action.readValue then requested["ui.1.providerValues"] = true end
+        if action.buttonLabel or action.readButtonLabel then requested[BUTTON_LABELS] = true end
+        if action.buttonHint then requested[BUTTON_HINTS] = true end
+        if action.confirm then requested[CONFIRM] = true end
+        actionText(fields, id, action)
         if action.quick ~= nil then requested["quickMenu.1.offer"] = true end
         if action.quickStyle and next(action.quickStyle) then requested["quickMenu.1.appearance"] = true end
         fields["a." .. id] = encode({ label = label(action.title) or action.label, tags = action.tags ~= "" and action.tags or nil, context = action.context, gen = action.gen,
             default = binding and binding.default, show = binding and (binding.show and 1 or 0),
             showGame = binding and (binding.showGame and 1 or 0),
             canRoute = binding and 1, quick = action.quick and 1, value = action.value,
+            confirm = action.confirm and 1 or nil,
             appearance = action.quickStyle and encode(action.quickStyle) })
     end
     for id, page in pairs(state.pages) do
@@ -1739,22 +2478,25 @@ local function publish(state, target)
         if group.scope then requested[SCOPED_SETTINGS] = true end
         if not group.async or state.session == target and state.features[ASYNC_SETTINGS] then
             local expanded = state.features[FIELD_SETTINGS] == true
+            local sliderInput = state.features[SLIDER_INPUT] == true
             if group.rich then requested[FIELD_SETTINGS] = true end
-            if group.published ~= group.revision or group.owner ~= state.owner or group.expanded ~= expanded then
+            if group.sliderOptions then requested[SLIDER_INPUT] = true end
+            if group.published ~= group.revision or group.owner ~= state.owner or group.expanded ~= expanded
+                or group.sliderInput ~= sliderInput then
                 local key = preferenceKey(state, id)
                 local function emit(field, page, record)
                     record.owner = state.owner
                     return writePart(state, id, key .. "/" .. field .. "/" .. page, record)
                 end
                 local needsParts = expanded and (group.partsOwner ~= state.owner or group.partsText ~= group.textRevision)
-                local packet = Preferences.packet(group, expanded, needsParts and emit)
+                local packet = Preferences.packet(group, expanded, sliderInput, needsParts and emit)
                 if not packet then return end
                 packet.owner = state.owner
                 if needsParts then group.partsOwner,group.partsText = state.owner,group.textRevision end
-                group.expanded = expanded
+                group.expanded, group.sliderInput = expanded, sliderInput
                 if not expanded and not encode(packet) then
                     -- The initial advertisement must fit before a modern host can negotiate paging.
-                    packet = Preferences.packet(group, false, nil, true)
+                    packet = Preferences.packet(group, false, false, nil, true)
                     if not packet then return end
                     packet.owner = state.owner
                 end
@@ -1772,9 +2514,17 @@ local function publish(state, target)
     end
     local fieldKey = "client/" .. state.id
     local published = write(fieldKey, fields)
+    if not published and (requested[BUTTON_LABELS] or requested[BUTTON_HINTS] or requested[CONFIRM]) then
+        -- Drop optional text under size pressure. The confirmation flag stays on the action.
+        for id in pairs(state.actions) do
+            fields["b." .. id], fields["h." .. id], fields["c." .. id] = nil, nil, nil
+        end
+        published = write(fieldKey, fields)
+    end
     if not published and (fields.requested or fields.modName) then
-        -- Optional diagnostics cannot displace registrations near the wire size limit.
+        -- Optional names and diagnostics cannot displace registrations near the wire size limit.
         fields.requested, fields.modName = nil, nil
+        fields.category, fields.categoryLabel, fields.subcategory, fields.subcategoryLabel = nil, nil, nil, nil
         published = write(fieldKey, fields)
     end
     if published then
@@ -1830,7 +2580,9 @@ local function handleReply(state, hello, reply)
         return
     end
     local first = state.session == nil
-    if state.features[ASYNC_SETTINGS] ~= features[ASYNC_SETTINGS] or state.features[FIELD_SETTINGS] ~= features[FIELD_SETTINGS] then state.revision = state.revision + 1 end
+    for _, feature in ipairs({ ASYNC_SETTINGS, FIELD_SETTINGS, SLIDER_INPUT }) do
+        if state.features[feature] ~= features[feature] then state.revision = state.revision + 1; break end
+    end
     state.session, state.features, state.status = hello.session, features, "connected"
     for id, binding in pairs(state.bindings) do
         local route = features["bindings.1.route"] and decode(reply["r." .. id])
@@ -1880,13 +2632,16 @@ local function previewLanguage(state, group, command)
     local ok, published = pcall(function()
         for id, current in pairs(state.preferences) do
             local key = "preview/" .. state.id .. "/" .. id
-            local packet = Preferences.packet(current, true, function(field, page, part)
+            local packet = Preferences.packet(current, true, state.features[SLIDER_INPUT] == true, function(field, page, part)
                 return emit(id, key .. "/" .. field .. "/" .. page, part)
             end)
             if not packet or not emit(id, key, packet) then return false end
         end
         local actions = {}
-        for id, action in pairs(state.actions) do actions["a." .. id] = label(action.title) or action.label end
+        for id, action in pairs(state.actions) do
+            actions["a." .. id] = label(action.title) or action.label
+            actionText(actions, id, action)
+        end
         return emit(loc.group, "preview-actions/" .. state.id, actions)
     end)
     loc.previewCode = nil
@@ -1950,16 +2705,25 @@ local function handleCommand(state)
                 reason = "settings_unavailable"
             end
         elseif action and action.gen == command.gen and (source == "menu" or source == "quickMenu") then
-            done, reason = invoke(state, action, source, state.session)
+            local confirmed = source == "menu" and state.features[CONFIRM]
+                and command.confirmed == state.owner .. "." .. action.gen
+            done, reason = invoke(state, action, source, state.session, confirmed, function(status)
+                commandResult(state, command, seq, status)
+            end)
         end
     end
     local status = done == "pending" and "settings_pending" or (done and "ok" or reason or "stale_action")
+    if done and reason == "confirmation_pending" then status = reason end
     commandResult(state, command, seq, status)
 end
 
 -- Resolve a pending shortcut grant, then dispatch the next valid press locally or request the host's grant.
 local function dispatchPresses(state)
     local job = state.inflight
+    if (job or #state.presses > 0) and Client._wire.confirming() then
+        state.presses, state.inflight = {}, nil
+        return
+    end
     if job then
         local reply = read("grant/" .. state.id)
         if reply and reply.session == state.session and reply.owner == state.owner and reply.seq == tostring(job.seq) then
@@ -2012,6 +2776,15 @@ local function poll(state)
         if state.sampled ~= os.time() then
             state.sampled = os.time()
             for _, action in pairs(state.actions) do
+                if action.readButtonLabel then
+                    local ok, ref = pcall(action.readButtonLabel)
+                    local text = ok and buttonLabel(ref) or nil
+                    action.sampledButton = text and ref or nil
+                    if action.lastCaption ~= text then
+                        action.lastCaption = text
+                        state.revision = state.revision + 1
+                    end
+                end
                 if action.readValue then
                     local ok, value = pcall(action.readValue)
                     local current = ok and label(value) or nil
@@ -2051,6 +2824,12 @@ local function poll(state)
     end
 end
 
+function Confirmation.pump()
+    if not Confirmation.active then return end
+    local ok = pcall(Confirmation.sample)
+    if not ok then Confirmation.finish(false, "confirmation_unavailable") end
+end
+
 -- Start one game-thread poller for this client copy.
 -- Also register frame sampling and map-load hooks when UE4SS provides them.
 local function startLoop()
@@ -2058,6 +2837,7 @@ local function startLoop()
     if type(LoopInGameThreadWithDelay) ~= "function" then return nil, "game_thread_unavailable" end
     -- Poll each connected mod independently, log new failures and update this copy's install notice.
     local ok, handle = pcall(LoopInGameThreadWithDelay, POLL_MS, function()
+        if not keyLoop then Confirmation.pump() end
         for _, state in pairs(mods) do
             local ran, err = pcall(poll, state)
             if not ran and state.lastError ~= tostring(err) then
@@ -2073,6 +2853,10 @@ local function startLoop()
     if type(LoopInGameThreadAfterFrames) == "function" then
         -- Sample controller shortcuts each frame and log a sampling error when its text changes.
         local scheduled, frames = pcall(LoopInGameThreadAfterFrames, 1, function()
+            if Confirmation.active then
+                Confirmation.pump()
+                return
+            end
             local ran, err = pcall(sampleChangedKeys)
             if not ran then
                 for _, state in pairs(mods) do
@@ -2090,6 +2874,7 @@ local function startLoop()
         -- remove the notice and refresh scoped groups during the transition.
         RegisterLoadMapPreHook(function()
             loading = true
+            Confirmation.finish(false)
             local stopped, err = pcall(stopNotice)
             if not stopped then reportNoticeError(err) end
             for _, state in pairs(mods) do
@@ -2148,7 +2933,7 @@ local function registration(state, collection, id, item, remove)
 end
 
 -- Call client.connect({ modId = "author.mod", modVersion = "1.0.0", modName = "My Mod" }) from main.lua.
--- Use a stable unique ID and your mod's own version. modName is optional display text for diagnostics.
+-- Use a stable unique ID and your mod's own version. modName is the optional public name for the mod list and diagnostics.
 -- Returns the mod handle or nil, reason. Repeating the same ID and version in this copy reuses its handle.
 function Client.connect(options)
     if type(options) ~= "table" or not identifier(options.modId) or not version(options.modVersion) then
@@ -2275,8 +3060,9 @@ function Client.connect(options)
         if count >= MAX_PREFERENCE_GROUPS and not state.preferences[id] then return nil, "settings_group_limit" end
         for _, field in ipairs(group.fields) do
             if field.widget or field.spec.description or field.spec.domain or field.tags ~= "" or field.options and #field.options > 12 then group.rich = true end
+            if field.stops or field.editable then group.sliderOptions = true end
         end
-        local model = Preferences.packet(group, true)
+        local model = Preferences.packet(group, true, true)
         local sample = model and encode(model)
         if not sample or #sample > MAX_RECORD - MAX_PREFERENCE_FIELDS * 230 then return nil, "settings_schema_too_large" end
         nextGeneration = nextGeneration + 1
@@ -2363,13 +3149,20 @@ function Client.connect(options)
 
     -- Register or replace an action by stable local ID.
     -- Supply a label and run(event).
-    -- Optional fields are context, canRun, readValue and ownsInput.
+    -- Optional fields are context, canRun, readValue, buttonLabel, readButtonLabel, buttonHint,
+    -- confirm, ownsInput and tags. Text accepts a string or L:key. confirm also accepts a boolean.
+    -- A valid readValue() wins over readButtonLabel(), then buttonLabel, then localized Open.
+    -- buttonHint replaces the automatic value hint. Confirmation covers all invocation routes.
     -- Read event.source, event.actionId and, for a host-routed action, event.session in the handler.
     -- Use the returned handle in bindings, pages and wheel offers. Invalid declarations return nil, reason.
     function mod.actions.register(actionIdValue, spec)
         if not state.active or not identifier(actionIdValue) or type(spec) ~= "table" or not label(spec.label)
             or type(spec.run) ~= "function" or (spec.canRun ~= nil and type(spec.canRun) ~= "function")
             or (spec.readValue ~= nil and type(spec.readValue) ~= "function")
+            or (spec.buttonLabel ~= nil and not buttonLabel(spec.buttonLabel))
+            or (spec.readButtonLabel ~= nil and type(spec.readButtonLabel) ~= "function")
+            or (spec.buttonHint ~= nil and not buttonLabel(spec.buttonHint))
+            or (spec.confirm ~= nil and type(spec.confirm) ~= "boolean" and not buttonLabel(spec.confirm))
             or (spec.ownsInput ~= nil and type(spec.ownsInput) ~= "function")
             or (spec.context and spec.context ~= "any" and spec.context ~= "gameplay") then
             return nil, "invalid_action"
@@ -2381,14 +3174,16 @@ function Client.connect(options)
         if not tagsText(spec.tags) then return nil, "invalid_action" end
         local item = { id = actionIdValue, tags = tagsText(spec.tags), gen = tostring(nextGeneration), label = label(spec.label), title = spec.label,
             context = spec.context or "gameplay", run = spec.run, canRun = spec.canRun,
-            readValue = spec.readValue, ownsInput = spec.ownsInput }
+            readValue = spec.readValue, buttonLabel = spec.buttonLabel, readButtonLabel = spec.readButtonLabel,
+            buttonHint = spec.buttonHint, confirm = spec.confirm, ownsInput = spec.ownsInput }
         state.actions[actionIdValue] = item
         -- Discard the matching shortcut when this action's current handle unregisters it.
         return registration(state, state.actions, actionIdValue, item, function() state.bindings[actionIdValue] = nil end)
     end
 
     -- Call mod.actions.invoke(idOrHandle) on the game thread to run the action locally.
-    -- Returns true or nil, reason.
+    -- Returns true or nil, reason. A guarded action returns true, "confirmation_pending"
+    -- when its prompt opens. Its handler runs only after acceptance and a new context check.
     function mod.actions.invoke(ref)
         return invoke(state, state.actions[actionId(state, ref) or ""], "local")
     end
@@ -2510,6 +3305,27 @@ function Client.connect(options)
         return true
     end
 
+    -- Suggest where the mod appears in the Mod Settings list, e.g. mod.ui.setCategory("power").
+    -- Pass a built-in category ID or your own { id = "my-mods", label = "My Mods" }.
+    -- An optional second { id = ..., label = ... } places the mod in a nested category.
+    -- Pass nil to clear it. The player can move the mod. Returns true or nil, reason.
+    function mod.ui.setCategory(category, nested)
+        if not state.active then return nil, "disconnected" end
+        local chosen
+        if category ~= nil then
+            chosen = categoryLevel(category, true)
+            if not chosen then return nil, "invalid_category" end
+        end
+        if nested ~= nil then
+            nested = chosen and categoryLevel(nested)
+            if not nested then return nil, "invalid_category" end
+            chosen.nested = nested
+        end
+        state.category = chosen
+        changed(state)
+        return true
+    end
+
     -- Build the canonical capability key from a valid namespace,
     -- positive integer major version and feature name.
     local function capability(namespace, major, name)
@@ -2556,6 +3372,7 @@ function Client.connect(options)
     function mod:disconnect()
         if not state.active then return end
         state.active, state.status = false, "disconnected"
+        if Confirmation.active and Confirmation.active.state == state then Confirmation.finish(false) end
         clearHost(state)
         mods[id] = nil
         if not next(mods) then

@@ -27,6 +27,8 @@ Your account library stores presets and preferences locally. An ordinary game sa
 
 ## Caretaker Kit settings
 
+If Caretaker Kit is missing, select the mod name below **Install CaretakerKit** to see which mods use Kit. Select **×** to shrink the button or **«** to restore it. The game remembers your choice across restarts.
+
 If account settings are waiting for a response, **Stop waiting** pauses account lookups and preference reads until you choose **Retry**. You can close Mod Settings and return to the paused group during the same game session.
 
 On Update 7, open **Mod Settings → PaintManager** in the title menu to edit the active Steam account’s preferences before loading a save. The in-game window uses the same values. Opening the paint collection and working with ship storage require a loaded game. The language buttons preview the translated controls. **OK** applies the edits and **Revert** clears them. The ship radius slider offers **35, 40, 45 and 50 m**. An older saved radius stays in effect until you choose a new one. Hover over the information icon for details or the reset arrow to see the default. To see the developer settings, enable the global **Debug** filter.
